@@ -1,23 +1,17 @@
 {
-  "name": "MedScore VN 2026 — Thang Điểm Lâm Sàng Nội Khoa",
+  "name": "MedScore VN — Thang Điểm Lâm Sàng",
   "short_name": "MedScore VN",
+  "description": "57 thang điểm và chỉ số lâm sàng: tim mạch, hô hấp, nội tiết, thận, hồi sức cấp cứu và đột quỵ thần kinh. Dùng offline, đơn vị SI, dữ liệu chỉ trên máy.",
+  "lang": "vi",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#06384a",
+  "orientation": "portrait",
+  "background_color": "#04282c",
   "theme_color": "#06384a",
   "icons": [
-    {
-      "src": "assets/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "assets/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
