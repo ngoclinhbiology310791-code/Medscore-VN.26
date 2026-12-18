@@ -1,12 +1,13 @@
 /* MedScore VN — service worker: cache toàn bộ app để mở được khi không có mạng.
    Đổi số phiên bản CACHE mỗi lần phát hành, nếu không máy người dùng sẽ giữ bản cũ. */
-const CACHE = 'medscore-vn-v2-2026-12-18';
+const CACHE = 'medscore-vn-v7-2026-12-19';
 const CORE = [
   './',
   './index.html',
   './css/app.css',
   './js/logic.js',
   './js/app.js',
+  './js/learn.js',   /* tải lười khi mở phần học, nhưng cache sẵn từ lúc cài để đọc offline */
   './manifest.json',
   './assets/icon-192.png',
   './assets/icon-512.png',

@@ -29,50 +29,62 @@
               <p class="brand-sub" id="brandSub">Thang điểm lâm sàng • Song ngữ Anh – Việt</p>
             </div>
           </div>
-          <span class="badge-pill">Offline</span>
+          <div class="brand-actions">
+            <span class="badge-pill">Offline</span>
+            <button id="learnBtn" class="icon-btn" type="button" onclick="openLibrary()"
+              aria-label="Thư viện học: chuỗi quyết định và bài học của từng thang" title="Học tập">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5 8.2 4.4 5 4.6v13.2c3.2-.2 5.5.4 7 1.9 1.5-1.5 3.8-2.1 7-1.9V4.6c-3.2-.2-5.5.4-7 1.9z"/><path d="M12 6.5v13.2"/></svg>
+            </button>
+            <button id="favBtn" class="icon-btn" type="button" onclick="showFavorites()"
+              aria-label="Thang điểm yêu thích" aria-pressed="false" title="Yêu thích">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path class="star-path" d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/></svg>
+              <span id="favCount" class="icon-count hidden"></span>
+            </button>
+            <button id="searchBtn" class="icon-btn" type="button" onclick="openSearch()"
+              aria-label="Tìm kiếm trong tất cả thang điểm" aria-expanded="false" title="Tìm kiếm ( / )">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3L21 21"/></svg>
+            </button>
+          </div>
         </div>
 
-        <div class="home-actions">
-          <button id="installBtn" class="install-btn hidden" type="button">⬇ Cài app MedScore VN</button>
-          <button id="patientToggle" class="tool-btn" type="button" onclick="togglePatientPanel()" aria-expanded="false">👤 Phiên bệnh nhân</button>
-          <button class="tool-btn" type="button" onclick="toggleHistory()">🕘 Lịch sử</button>
-          <button class="tool-btn danger-ghost" type="button" onclick="newPatient()">✕ Bệnh nhân mới</button>
-        </div>
-
-        <section id="patientPanel" class="patient-panel hidden" aria-label="Phiên bệnh nhân"></section>
-
-        <div class="search-wrap">
-          <span class="search-icon">🔍</span>
-          <input id="searchInput" class="search-input" type="search" autocomplete="off"
-            placeholder="Tìm: rung nhĩ, NIHSS, SCORE2, eGFR, COPD, khí máu, sốc..." />
-          <button id="clearSearchBtn" class="search-clear hidden" onclick="clearSearch()" aria-label="Xóa tìm kiếm">✕</button>
-        </div>
-
-        <div id="filterBar" class="filter-bar"></div>
+        <button id="installBtn" class="install-btn hidden" type="button">⬇ Cài app MedScore VN</button>
       </div>
     </header>
 
-    <main class="home-main">
-      <section id="historySection" class="history-section hidden" aria-label="Lịch sử kết quả"></section>
+    <!-- Chỉ sáu tab chuyên khoa mới dính khi cuộn; thương hiệu cuộn đi.
+         Tìm kiếm nằm trong nút kính lúp ở hàng trên cùng, nhưng khi mở thì
+         ô nhập hiện trong thanh dính này, nên chữ đang tìm không bao giờ
+         bị giấu mất khỏi màn hình. -->
+    <div class="sticky-bar">
+      <div class="sticky-bar-inner">
+        <div id="searchRow" class="search-row hidden">
+          <div class="search-wrap">
+            <span class="search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3L21 21"/></svg></span>
+            <input id="searchInput" class="search-input" type="search" autocomplete="off" enterkeyhint="search"
+              aria-label="Tìm trong tất cả thang điểm"
+              placeholder="Tìm trong cả 58 thang: NIHSS, eGFR, khí máu..." />
+            <button id="clearSearchBtn" class="search-clear hidden" onclick="clearSearch()" aria-label="Xóa chữ tìm">✕</button>
+          </div>
+          <button class="search-cancel" type="button" onclick="closeSearch()">Đóng</button>
+        </div>
 
-      <section aria-label="Gói theo tình huống lâm sàng">
-        <h2 class="section-title">Gói theo tình huống lâm sàng</h2>
-        <p class="section-note">Một bệnh nhân, nhiều thang điểm: số đo dùng chung tự đi theo, kết quả đã tính hiện tóm tắt trong gói.</p>
-        <div id="bundleGrid" class="bundle-grid"></div>
+        <div id="filterBar" class="filter-bar" aria-label="Lọc theo chuyên khoa"></div>
+      </div>
+    </div>
+
+    <main class="home-main">
+      <section id="bundleSection" aria-label="Lối tắt theo tình huống lâm sàng">
+        <h2 class="bundle-title">Lối tắt tình huống</h2>
+        <div id="bundleGrid" class="bundle-pills"></div>
       </section>
 
-      <h2 class="section-title">Tất cả thang điểm</h2>
+      <h2 class="section-title" id="calcSectionTitle">Thang điểm</h2>
       <div class="list-meta">
         <span id="resultCount"></span>
         <span>Đơn vị SI mặc định (mmol/L, µmol/L)</span>
       </div>
       <div id="calcGrid" class="calc-grid"></div>
-      <div id="emptyState" class="empty-box hidden">
-        <div style="font-size:32px;margin-bottom:8px;">🔍</div>
-        <div style="font-weight:700;margin-bottom:4px;">Không tìm thấy thang điểm phù hợp</div>
-        <div style="font-size:13px;color:#64748b;margin-bottom:14px;">Thử tìm bằng tên tiếng Anh hoặc từ khóa không dấu (egfr, nihss, curb65, khi mau...).</div>
-        <button class="bb-btn" id="resetFiltersBtn" onclick="resetFilters()">Xem tất cả thang điểm</button>
-      </div>
+      <div id="emptyState" class="empty-box hidden"></div>
     </main>
 
     <footer class="disclaimer" id="homeDisclaimer"></footer>
@@ -86,9 +98,7 @@
         <h2 id="bundleTitle" class="topbar-title"></h2>
         <p id="bundleTitleEn" class="topbar-sub"></p>
       </div>
-      <div class="topbar-actions">
-        <button class="topbar-btn" onclick="newPatient()" title="Bệnh nhân mới">✕</button>
-      </div>
+      <div class="topbar-actions"><span class="topbar-spacer"></span></div>
     </header>
     <main class="home-main" id="bundleBody"></main>
   </div>
@@ -117,7 +127,13 @@
             <span id="detailGuideline" class="guideline-tag"></span>
           </div>
           <p id="detailSubtitle" class="info-desc"></p>
-          <div id="calcProgress" class="calc-progress" aria-live="polite"></div>
+          <div class="info-progress-row">
+            <div id="calcProgress" class="calc-progress" aria-live="polite"></div>
+            <a id="calcLearnLink" class="learn-link" href="#/learn">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5 8.2 4.4 5 4.6v13.2c3.2-.2 5.5.4 7 1.9 1.5-1.5 3.8-2.1 7-1.9V4.6c-3.2-.2-5.5.4-7 1.9z"/><path d="M12 6.5v13.2"/></svg>
+              Học thêm về thang này
+            </a>
+          </div>
           <details id="calcInfoDetails" class="info-details">
             <summary>Khi nào dùng, giới hạn, cách tính và nguồn</summary>
             <div id="calcInfoBody"></div>
@@ -143,6 +159,29 @@
       </div>
       <button class="bb-btn" onclick="scrollToResult()">Xem chi tiết ↓</button>
     </div>
+  </div>
+
+  <!-- ======================== 4. HỌC TẬP ========================
+       Một khung dùng chung cho thư viện, bài học của từng thang và chuỗi
+       quyết định. Nội dung nằm ở js/learn.js và chỉ được tải khi người
+       dùng thật sự mở phần học. -->
+  <div id="learnView" class="hidden">
+    <header class="calc-topbar learn-topbar">
+      <button class="topbar-btn" onclick="learnBack()">← Quay lại</button>
+      <div class="topbar-title-wrap">
+        <h2 id="learnTitle" class="topbar-title"></h2>
+        <p id="learnTitleEn" class="topbar-sub"></p>
+      </div>
+      <div class="topbar-actions">
+        <button id="learnHomeBtn" class="topbar-btn hidden" onclick="goHomeFromLearn()" title="Về trang chủ" aria-label="Về trang chủ">
+          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/></svg>
+        </button>
+        <button id="learnLibraryBtn" class="topbar-btn" onclick="openLibrary()" title="Thư viện học" aria-label="Thư viện học">
+          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5 8.2 4.4 5 4.6v13.2c3.2-.2 5.5.4 7 1.9 1.5-1.5 3.8-2.1 7-1.9V4.6c-3.2-.2-5.5.4-7 1.9z"/><path d="M12 6.5v13.2"/></svg>
+        </button>
+      </div>
+    </header>
+    <main id="learnBody"></main>
   </div>
 
   <div id="toast" class="toast hidden" role="status"></div>

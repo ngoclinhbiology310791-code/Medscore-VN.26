@@ -177,7 +177,7 @@ const CROSS_CHECKS = {
   map: s => (s.sbp != null && s.dbp != null && +s.dbp >= +s.sbp)
     ? [{ k: 'dbp', level: 'phys', msg: 'Huyết áp tâm trương phải nhỏ hơn huyết áp tâm thu. Có thể hai số đã bị nhập ngược.' }] : [],
   pf: s => (s.spo2 != null && +s.spo2 > 97)
-    ? [{ k: 'spo2', level: 'warn', msg: 'SpO₂ > 97%: tỷ số S/F mất độ tin cậy ở vùng phẳng của đường cong phân ly oxy — định nghĩa ARDS toàn cầu chỉ dùng S/F khi SpO₂ ≤ 97%.' }] : [],
+    ? [{ k: 'spo2', level: 'warn', msg: 'SpO₂ > 97%: app không đưa tỷ số S/F có thẩm quyền ở vùng phẳng của đường cong phân ly oxy — định nghĩa ARDS toàn cầu 2024 chỉ dùng S/F khi SpO₂ ≤ 97%. Nếu chỉ có SpO₂ này, hãy làm khí máu.' }] : [],
   fwd: s => (s.na != null && s.tg != null && +s.na <= +s.tg)
     ? [{ k: 'na', level: 'apply', msg: 'Natri hiện tại không cao hơn mục tiêu: công thức thiếu hụt nước tự do chỉ áp dụng cho tăng natri máu.' }] : [],
   kdigo_aki: s => (s.base != null && s.curr != null && +s.curr >= 353.6 && +s.curr < 1.5 * +s.base)
@@ -193,65 +193,28 @@ const CROSS_CHECKS = {
 };
 
 /* ----------------------------------------------------------------------------
-   Phiên bệnh nhân: trường dùng chung và cách chúng ánh xạ vào từng thang.
-   Quy tắc duy nhất, hiển thị rõ trong giao diện: sửa một trường dùng chung ở
-   bất cứ đâu (panel phiên hay trong thang điểm) đều cập nhật phiên, xóa trắng
-   cũng xóa khỏi phiên.
-   ---------------------------------------------------------------------------- */
-const PATIENT_FIELDS = [
-  { k: 'age', vi: 'Tuổi', u: 'tuổi', r: { phys: [0, 120] } },
-  { k: 'sex', vi: 'Giới tính', t: 'radio', opts: [{ v: 'male', l: 'Nam' }, { v: 'female', l: 'Nữ' }] },
-  { k: 'wt', vi: 'Cân nặng', u: 'kg', r: { phys: [2, 400] } },
-  { k: 'ht', vi: 'Chiều cao', u: 'cm', r: { phys: [50, 250] } },
-  { k: 'sbp', vi: 'Huyết áp tâm thu', u: 'mmHg', r: { phys: [30, 320] } },
-  { k: 'dbp', vi: 'Huyết áp tâm trương', u: 'mmHg', r: { phys: [10, 220] } },
-  { k: 'hr', vi: 'Nhịp tim', u: 'lần/phút', r: { phys: [10, 320] } },
-  { k: 'cr', vi: 'Creatinine huyết thanh', ut: { si: 'µmol/L', cv: 'mg/dL', f: 1 / 88.4 }, r: { phys: [10, 3000] } },
-  { k: 'glu', vi: 'Đường huyết', ut: { si: 'mmol/L', cv: 'mg/dL', f: 18.018 }, r: { phys: [0.5, 120] } }
-];
-
-/* Khóa trường trong thang -> khóa phiên. Chỉ ánh xạ trường số (và giới tính
-   dạng radio), nên ô tích trùng tên như spesi.hr không bao giờ bị đụng tới. */
-const PATIENT_KEY_MAP = { age: 'age', wt: 'wt', ht: 'ht', sbp: 'sbp', dbp: 'dbp', hr: 'hr', cr: 'cr', scr: 'cr', curr: 'cr', glu: 'glu' };
-
-function patientKeyFor(calc, inp) {
-  if (inp.noPatient) return null;
-  if (inp.t === 'radio' && inp.k === 'sex') return 'sex';
-  if (inp.t !== 'num') return null;
-  // Tuổi chẩn đoán, creatinine nền, creatinine niệu... không phải số đo hiện tại
-  return PATIENT_KEY_MAP[inp.k] || null;
-}
-
-/* Giá trị suy ra trong phiên (eGFR đã tính, GCS đã chấm) tự điền sang thang
-   khác cần chúng, người dùng vẫn sửa được tại chỗ. */
-const DERIVED_MAP = { egfr: 'egfr', gcs: 'gcs', mapv: 'map' };
-function derivedKeyFor(calc, inp) {
-  if (inp.t !== 'num') return null;
-  return DERIVED_MAP[inp.k] || null;
-}
-
-/* ----------------------------------------------------------------------------
-   Gói theo tình huống lâm sàng
+   Lối tắt theo tình huống lâm sàng: chỉ là nhóm thang hay dùng cùng nhau.
+   Gói không giữ dữ liệu, mỗi thang trong gói nhập độc lập.
    ---------------------------------------------------------------------------- */
 const BUNDLES = [
   { id: 'af', label: 'Rung nhĩ', en: 'Atrial fibrillation', icon: '♥',
-    desc: 'Nguy cơ đột quỵ, nguy cơ chảy máu, chức năng thận để xét liều chống đông và QTc.',
-    calcs: ['cha2ds2va', 'hasbled', 'crcl', 'qtc'] },
+    desc: 'Nguy cơ đột quỵ, nguy cơ chảy máu, chức năng thận để xét liều chống đông, triệu chứng mEHRA và QTc.',
+    calcs: ['cha2ds2va', 'hasbled', 'crcl', 'ehra', 'qtc'] },
   { id: 'ckd', label: 'Bệnh thận mạn', en: 'Chronic kidney disease', icon: '◐',
-    desc: 'eGFR, giai đoạn KDIGO G–A, độ thanh thải để chỉnh liều và nguy cơ suy thận KFRE.',
-    calcs: ['egfr', 'kdigo_ckd', 'crcl', 'kfre'] },
+    desc: 'eGFR, giai đoạn KDIGO G–A, độ thanh thải để chỉnh liều, nguy cơ suy thận KFRE, và KDIGO AKI khi creatinine đang động.',
+    calcs: ['egfr', 'kdigo_ckd', 'crcl', 'kfre', 'kdigo_aki'] },
   { id: 'copd', label: 'COPD', en: 'COPD', icon: '≋',
-    desc: 'Nhóm GOLD, khó thở mMRC, gánh nặng triệu chứng CAT và tiên lượng BODE.',
-    calcs: ['gold', 'mmrc', 'cat', 'bode'] },
+    desc: 'Khó thở mMRC và gánh nặng triệu chứng CAAT (trước đây CAT) trước, vì nhóm GOLD 2026 cần cả hai; rồi tiên lượng BODE.',
+    calcs: ['mmrc', 'cat', 'gold', 'bode'] },
   { id: 'stroke', label: 'Đột quỵ cấp', en: 'Acute stroke', icon: '⚡',
-    desc: 'Đường huyết loại trừ giả đột quỵ, NIHSS, GCS, ASPECTS/pc-ASPECTS và mRS trước đột quỵ. App chấm điểm, không tự ra chỉ định tiêu sợi huyết hay lấy huyết khối.',
-    calcs: ['glucose', 'nihss', 'gcs', 'aspects', 'pc_aspects', 'mrs'] },
+    desc: 'Trước viện RACE hoặc LAMS tùy quy trình địa phương (chọn một, chấm cả hai chỉ thêm phút), đường huyết loại trừ giả đột quỵ, NIHSS, GCS, ASPECTS/pc-ASPECTS và mRS trước đột quỵ. App chấm điểm, không tự ra chỉ định tiêu sợi huyết hay lấy huyết khối.',
+    calcs: ['race', 'lams', 'glucose', 'nihss', 'gcs', 'aspects', 'pc_aspects', 'mrs'] },
   { id: 'sepsis', label: 'Nhiễm khuẩn / suy cơ quan', en: 'Sepsis & organ failure', icon: '✚',
-    desc: 'NEWS2, qSOFA, SOFA, CURB-65, tỷ số P/F và khí máu động mạch.',
-    calcs: ['news2', 'qsofa', 'sofa', 'curb65', 'pf', 'abg'] },
+    desc: 'NEWS2 để sàng lọc, SOFA gốc cho định nghĩa Sepsis-3, SOFA-2 để mô tả suy cơ quan hiện nay, kèm CURB-65, P/F và khí máu. qSOFA chỉ là lời nhắc tại giường.',
+    calcs: ['news2', 'sofa', 'sofa2', 'qsofa', 'curb65', 'pf', 'abg'] },
   { id: 'acs', label: 'Đau ngực / hội chứng vành cấp', en: 'Acute coronary syndrome', icon: '∿',
-    desc: 'HEART, TIMI, GRACE và Killip trong cùng một phiên.',
-    calcs: ['heart', 'timi', 'grace', 'killip'] }
+    desc: 'HEART ở cửa cấp cứu; khi đã rõ vành cấp thì Killip trước vì nó là biến đầu vào của GRACE, rồi TIMI và giai đoạn sốc SCAI.',
+    calcs: ['heart', 'killip', 'grace', 'timi', 'scai'] }
 ];
 
 /* ----------------------------------------------------------------------------
@@ -411,25 +374,25 @@ function calcGRACEPoints(age, hr, sbp, crMg, killip, arrest, st, mk) {
 // phys: chặn/cảnh báo lỗi nhập thô. apply: khoảng áp dụng chính thức nếu có, không có thì null.
 // guide: nhãn nguồn nên thay; null = giữ nhãn gốc. doi để rỗng nếu chưa xác minh trong lần rà soát này.
 const OLD42_META = {
-  score2:{guide:null,ranges:{age:{phys:[0,120],apply:[40,89],unit:'tuổi'},sbp:{phys:[50,300],apply:null,unit:'mmHg'},tc:{phys:[1,20],apply:null,unit:'mmol/L'},hdl:{phys:[0.2,4],apply:null,unit:'mmol/L'}},
-    info:{use:'Ước tính nguy cơ biến cố tim mạch xơ vữa tử vong và không tử vong trong 10 năm ở người 40–89 tuổi chưa có bệnh tim mạch, để hỗ trợ quyết định phòng ngừa nguyên phát.',limits:'Không dùng khi đã có ASCVD, đái tháo đường, bệnh thận mạn hoặc rối loạn lipid/huyết áp di truyền; mô hình hiệu chuẩn theo bốn vùng tử vong tim mạch châu Âu nên không có vùng chính thức cho Việt Nam và con số tuyệt đối chỉ nên xem là tham khảo.',how:'Mô hình hồi quy nguy cơ cạnh tranh theo giới, tuổi, hút thuốc, huyết áp tâm thu, cholesterol toàn phần và HDL-C, có tương tác với tuổi, rồi hiệu chuẩn lại theo vùng nguy cơ; 40–69 tuổi dùng SCORE2, từ 70 tuổi dùng SCORE2-OP.',source:'SCORE2 Working Group, Eur Heart J 2021; SCORE2-OP Working Group, Eur Heart J 2021; ESC phòng ngừa 2021 và cập nhật rối loạn lipid ESC/EAS 2025',doi:''}},
+  score2:{guide:null,ranges:{age:{phys:[0,120],apply:[40,89],unit:'tuổi'},sbp:{phys:[50,300],apply:null,unit:'mmHg'},tc:{phys:[1,20],apply:null,unit:'mmol/L'},hdl:{phys:[0.2,4],apply:null,unit:'mmol/L'},ldl:{phys:[0.2,15],apply:null,unit:'mmol/L'}},
+    info:{use:'Ước tính nguy cơ biến cố tim mạch xơ vữa tử vong và không tử vong trong 10 năm ở người 40–89 tuổi chưa có bệnh tim mạch, để hỗ trợ quyết định phòng ngừa nguyên phát.',limits:'Không dùng khi đã có ASCVD, đái tháo đường, bệnh thận mạn hoặc rối loạn lipid/huyết áp di truyền; mô hình hiệu chuẩn theo bốn vùng tử vong tim mạch châu Âu nên không có vùng chính thức cho Việt Nam và con số tuyệt đối chỉ nên xem là tham khảo. App mặc định vùng Cao theo khuyến cáo rối loạn lipid máu Việt Nam 2024 (vẫn đổi được); mặc định này không phải hiệu chuẩn cho Việt Nam. Bệnh thận mạn, tăng cholesterol gia đình, lipid hoặc huyết áp cực cao và đái tháo đường kèm tổn thương cơ quan đích tự xếp nguy cơ cao/rất cao bất kể phần trăm.',how:'Mô hình hồi quy nguy cơ cạnh tranh theo giới, tuổi, hút thuốc, huyết áp tâm thu, cholesterol toàn phần và HDL-C, có tương tác với tuổi, rồi hiệu chuẩn lại theo vùng nguy cơ; 40–69 tuổi dùng SCORE2, từ 70 tuổi dùng SCORE2-OP.',source:'SCORE2 Working Group, Eur Heart J 2021; SCORE2-OP Working Group, Eur Heart J 2021; ESC phòng ngừa 2021; cập nhật rối loạn lipid ESC/EAS 2025; khuyến cáo rối loạn lipid máu Việt Nam 2024 (vùng Cao mặc định)',doi:''}},
   cha2ds2va:{guide:'ESC 2024 AF',ranges:{},
     info:{use:'Hỗ trợ quyết định chống đông đường uống ở người rung nhĩ không có van cơ học hay hẹp van hai lá vừa–nặng.',limits:'Không thay thế đánh giá riêng cho bệnh cơ tim phì đại, amyloidosis, hẹp van hai lá vừa–nặng hoặc van cơ học; điểm 1 cần quyết định chung với người bệnh sau khi xử lý yếu tố chảy máu có thể sửa được.',how:'Cộng 1 điểm cho suy tim, tăng huyết áp, đái tháo đường, bệnh mạch máu và tuổi 65–74; 2 điểm cho tuổi từ 75 và tiền sử đột quỵ/TIA/thuyên tắc, tối đa 8. ESC 2024 khuyến cáo chống đông từ 2 điểm và nên cân nhắc ở 1 điểm.',source:'2024 ESC Guidelines for the management of atrial fibrillation, Eur Heart J 2024',doi:'10.1093/eurheartj/ehae176'}},
   hasbled:{guide:'Pisters 2010 · ESC 2024 (không chỉ định thang cụ thể)',ranges:{},
     info:{use:'Hệ thống hóa việc tìm yếu tố nguy cơ chảy máu có thể sửa được ở người rung nhĩ dùng chống đông và xác định ai cần theo dõi sát hơn.',limits:'ESC 2024 không khuyến cáo một thang chảy máu cụ thể và nói rõ không dùng thang chảy máu để quyết định bắt đầu hay ngừng chống đông; khả năng dự báo chỉ ở mức khiêm tốn.',how:'Chín mục, mỗi mục 1 điểm: tăng huyết áp không kiểm soát, suy thận, suy gan, đột quỵ, chảy máu trước đó, INR dao động, tuổi trên 65, thuốc làm tăng chảy máu và rượu quá mức. Từ 3 điểm thường được xem là nguy cơ cao.',source:'Pisters R và cs., Chest 2010; bối cảnh sử dụng theo ESC rung nhĩ 2024',doi:''}},
-  heart:{guide:null,ranges:{},
+  heart:{guide:'Six 2008 · bối cảnh ESC ACS 2023, ACC/AHA ACS 2025',ranges:{},
     info:{use:'Phân tầng nguy cơ biến cố tim mạch lớn trong khoảng sáu tuần ở người đau ngực cấp tại cấp cứu, cùng với troponin nối tiếp và đánh giá lâm sàng.',limits:'Không dùng đơn độc để cho xuất viện, đặc biệt khi đau ngực đang diễn tiến, huyết động không ổn định, ECG thiếu máu rõ hoặc troponin độ nhạy cao chưa đủ thời gian; mục bệnh sử mang tính chủ quan.',how:'Năm thành phần History, ECG, Age, Risk factors và Troponin, mỗi thành phần 0–2 điểm, tổng 0–10; thường chia 0–3 thấp, 4–6 trung bình và 7–10 cao.',source:'Six AJ và cs., Neth Heart J 2008; Backus BE và cs., Int J Cardiol 2013',doi:''}},
-  timi:{guide:null,ranges:{},
-    info:{use:'Ước tính tiên lượng sớm trong đau thắt ngực không ổn định/NSTEMI hoặc STEMI bằng hai thang riêng biệt.',limits:'Hai thang có đầu ra và mốc thời gian khác nhau nên không được trộn; chúng ra đời trước thực hành troponin độ nhạy cao và tái tưới máu hiện đại, vì vậy phần trăm tuyệt đối có thể lệch với quần thể ngày nay.',how:'UA/NSTEMI cộng bảy mục nhị phân để ước tính tử vong, nhồi máu mới/tái phát hoặc tái tưới máu khẩn trong 14 ngày; STEMI cộng điểm có trọng số 0–14 để ước tính tử vong 30 ngày.',source:'Antman EM và cs., JAMA 2000 (UA/NSTEMI); Morrow DA và cs., Circulation 2001 (STEMI)',doi:''}},
-  grace:{guide:'ESC ACS 2023 · GRACE gốc 2003',ranges:{age:{phys:[0,120],apply:null,unit:'tuổi'},hr:{phys:[20,300],apply:null,unit:'lần/phút'},sbp:{phys:[30,300],apply:null,unit:'mmHg'},cr:{phys:[10,3000],apply:null,unit:'µmol/L'}},
-    info:{use:'Phân tầng nguy cơ tử vong lúc nhập viện trong hội chứng vành cấp; điểm trên 140 là một tiêu chí nguy cơ cao của NSTE-ACS trong ESC 2023.',limits:'Bảng điểm trong app là nomogram GRACE gốc cho tử vong nội viện, không phải mô hình liên tục GRACE 2.0; ngưỡng và phần trăm cho STEMI, NSTE-ACS, nội viện và sáu tháng không giống nhau nên không nên gộp một câu diễn giải.',how:'Cộng điểm theo dải tuổi, nhịp tim, huyết áp tâm thu và creatinine, cộng Killip 0/20/39/59, ngừng tuần hoàn 39, lệch ST 28 và men tim tăng 14; tổng tối đa 372.',source:'Granger CB và cs., Arch Intern Med 2003; ESC hội chứng vành cấp 2023',doi:''}},
-  killip:{guide:null,ranges:{},
+  timi:{guide:'Antman/Morrow 2000 · ESC ACS 2023, ACC/AHA ACS 2025',ranges:{},
+    info:{use:'Ước tính tiên lượng sớm trong đau thắt ngực không ổn định/NSTEMI hoặc STEMI bằng hai thang riêng biệt.',limits:'Hai thang có đầu ra và mốc thời gian khác nhau nên không được trộn; chúng ra đời trước thực hành troponin độ nhạy cao và tái tưới máu hiện đại, vì vậy phần trăm tuyệt đối có thể lệch với quần thể ngày nay.',how:'UA/NSTEMI cộng bảy mục nhị phân để ước tính tử vong, nhồi máu mới/tái phát hoặc tái tưới máu khẩn trong 14 ngày; STEMI cộng điểm có trọng số 0–14 để ước tính tử vong 30 ngày.',source:'Antman EM và cs., JAMA 2000 (UA/NSTEMI); Morrow DA và cs., Circulation 2000 (STEMI)',doi:''}},
+  grace:{guide:'GRACE gốc 2003 · ESC ACS 2023, ACC/AHA ACS 2025',ranges:{age:{phys:[0,120],apply:null,unit:'tuổi'},hr:{phys:[20,300],apply:null,unit:'lần/phút'},sbp:{phys:[30,300],apply:null,unit:'mmHg'},cr:{phys:[10,3000],apply:null,unit:'µmol/L'}},
+    info:{use:'Phân tầng nguy cơ tử vong lúc nhập viện trong hội chứng vành cấp; điểm trên 140 là một tiêu chí nguy cơ cao của NSTE-ACS trong ESC 2023, khi đó xâm lấn sớm trong 24 giờ nên được cân nhắc (không phải y lệnh tự động).',limits:'Bảng điểm trong app là nomogram GRACE gốc cho tử vong nội viện, không phải mô hình liên tục GRACE 2.0; ngưỡng và phần trăm cho STEMI, NSTE-ACS, nội viện và sáu tháng không giống nhau nên không nên gộp một câu diễn giải.',how:'Cộng điểm theo dải tuổi, nhịp tim, huyết áp tâm thu và creatinine, cộng Killip 0/20/39/59, ngừng tuần hoàn 39, lệch ST 28 và men tim tăng 14; tổng tối đa 372.',source:'Granger CB và cs., Arch Intern Med 2003; ESC hội chứng vành cấp 2023',doi:''}},
+  killip:{guide:'Killip 1967 · ESC ACS 2023, ACC/AHA ACS 2025',ranges:{},
     info:{use:'Mô tả nhanh mức suy tim sung huyết đi kèm nhồi máu cơ tim cấp lúc khám.',limits:'Chỉ là phân độ lâm sàng, không xác định nguyên nhân hay thay siêu âm tim; phần trăm tử vong kèm theo thay đổi mạnh theo thời đại tái tưới máu nên không nên trình bày như tiên lượng cố định cho từng người.',how:'Độ I không suy tim, II ran ẩm/T3/tĩnh mạch cổ nổi, III phù phổi, IV sốc tim.',source:'Killip T, Kimball JT, Am J Cardiol 1967',doi:''}},
-  scai:{guide:'SCAI 2022',ranges:{},
-    info:{use:'Xếp giai đoạn sốc tim từ nguy cơ đến nguy kịch để trao đổi trong nhóm điều trị và theo dõi diễn tiến huyết động.',limits:'Cần dữ liệu tưới máu mô, lactate, huyết áp, thuốc vận mạch và đáp ứng điều trị; chỉ chọn một mô tả tổng quát thì dễ xếp sai, nhất là giữa B, C và D.',how:'A nguy cơ, B bắt đầu tụt huyết áp nhưng chưa giảm tưới máu, C sốc kinh điển có giảm tưới máu, D xấu đi dù điều trị, E nguy kịch; thêm ký hiệu A nếu có ngừng tuần hoàn.',source:'Naidu SS và cs., SCAI SHOCK Stage Classification Expert Consensus Update, J Soc Cardiovasc Angiogr Interv 2022',doi:''}},
-  nyha:{guide:null,ranges:{},
-    info:{use:'Ghi nhận mức hạn chế hoạt động do triệu chứng suy tim và theo dõi thay đổi cơ năng theo thời gian.',limits:'Mang tính chủ quan và bị ảnh hưởng bởi bệnh phổi, thiếu máu, béo phì hay ít vận động; không chẩn đoán suy tim và không thay phân suất tống máu hay peptide lợi niệu.',how:'Độ I không hạn chế hoạt động thường, II hạn chế nhẹ, III hạn chế rõ và IV có triệu chứng cả khi nghỉ.',source:'New York Heart Association, Nomenclature and Criteria for Diagnosis of Diseases of the Heart, 1964',doi:''}},
-  framingham:{guide:null,ranges:{},
+  scai:{guide:'SCAI 2026',ranges:{},
+    info:{use:'Xếp giai đoạn sốc tim từ nguy cơ đến nguy kịch để trao đổi trong nhóm điều trị và theo dõi quỹ đạo diễn tiến.',limits:'Cần bằng chứng giảm tưới máu mô và quỹ đạo theo thời gian; chỉ chọn một mô tả tổng quát thì dễ xếp sai. App chưa tiếp cận bảng chi tiết SCAI 2026 nên cố ý không thêm ngưỡng lactate cứng chưa đọc bảng gốc.',how:'A nguy cơ, B bắt đầu bất ổn huyết động nhưng chưa giảm tưới máu, C có giảm tưới máu mô (giai đoạn C không được định nghĩa bằng thuốc đang dùng), D xấu đi dù điều trị, E nguy kịch. Ký hiệu (A) chỉ thêm khi có ngừng tuần hoàn và khả năng hồi phục thần kinh chưa chắc chắn.',source:'SCAI SHOCK Stage Classification, cập nhật 2026 (nền Naidu SS và cs. 2022); bảng chi tiết 2026 chưa tiếp cận văn bản gốc',doi:''}},
+  nyha:{guide:'NYHA · ESC suy tim 2026',ranges:{},
+    info:{use:'Ghi nhận mức hạn chế hoạt động do triệu chứng suy tim và theo dõi thay đổi cơ năng theo thời gian.',limits:'Mang tính chủ quan và bị ảnh hưởng bởi bệnh phổi, thiếu máu, béo phì hay ít vận động; không chẩn đoán suy tim và không thay phân suất tống máu hay peptide lợi niệu. ESC suy tim 2026 mở rộng HFrEF cho LVEF <50% và bỏ nhóm HFmrEF; NYHA vẫn chỉ mô tả cơ năng, không quyết định kiểu hình.',how:'Độ I không hạn chế hoạt động thường, II hạn chế nhẹ, III hạn chế rõ và IV có triệu chứng cả khi nghỉ.',source:'New York Heart Association, Nomenclature and Criteria for Diagnosis of Diseases of the Heart, 1964',doi:''}},
+  framingham:{guide:'Framingham 1971 · ESC suy tim 2026',ranges:{},
     info:{use:'Tiêu chuẩn dịch tễ kinh điển hỗ trợ nhận diện hội chứng suy tim sung huyết từ triệu chứng và dấu hiệu.',limits:'Không phải con đường chẩn đoán hiện đại đơn độc; nhiều mục không đặc hiệu và cần peptide lợi niệu, ECG, X-quang và siêu âm tim để xác định kiểu hình cùng nguyên nhân.',how:'Đạt tiêu chuẩn khi có ít nhất hai tiêu chuẩn chính, hoặc một chính kèm ít nhất hai phụ, với điều kiện tiêu chuẩn phụ không giải thích tốt hơn bởi bệnh khác.',source:'McKee PA và cs., N Engl J Med 1971 (Framingham Heart Study)',doi:''}},
   ehra:{guide:'ESC 2024 AF',ranges:{},
     info:{use:'Đánh giá gánh nặng triệu chứng rung nhĩ trước và sau thay đổi điều trị kiểm soát tần số hoặc nhịp.',limits:'Triệu chứng khó thở, mệt hay hồi hộp có thể do bệnh đồng mắc; phân độ không quyết định chống đông.',how:'mEHRA 1 không triệu chứng, 2a nhẹ và không gây khó chịu, 2b gây khó chịu nhưng chưa hạn chế sinh hoạt, 3 hạn chế sinh hoạt, 4 làm ngừng sinh hoạt.',source:'Wynn GJ và cs., Europace 2014; ESC rung nhĩ 2024',doi:''}},
@@ -438,63 +401,63 @@ const OLD42_META = {
   improve:{guide:null,ranges:{},
     info:{use:'Ước tính nguy cơ chảy máu nặng và có ý nghĩa lâm sàng trong lúc nằm viện ở người bệnh nội khoa cấp, để đặt cạnh nguy cơ VTE.',limits:'Không phải chống chỉ định tuyệt đối với dự phòng bằng thuốc; quyết định còn phụ thuộc tổn thương đang chảy máu, thủ thuật sắp tới, tiểu cầu và khả năng dùng biện pháp cơ học.',how:'Cộng 13 yếu tố có trọng số từ 1 đến 4,5 điểm, tránh cộng trùng hai dải tuổi và hai mức suy thận; từ 7 điểm là nguy cơ chảy máu cao.',source:'Decousus H và cs., Chest 2011 (IMPROVE)',doi:''}},
   wells:{guide:null,ranges:{},
-    info:{use:'Ước tính xác suất lâm sàng trước xét nghiệm khi nghi thuyên tắc phổi hoặc huyết khối tĩnh mạch sâu chi dưới, nhằm chọn D-dimer hay hình ảnh.',limits:'Không dùng để trì hoãn hồi sức/CTPA khi huyết động không ổn định; thang DVT không dành cho chi trên, còn mục chẩn đoán khả dĩ nhất phụ thuộc phán đoán lâm sàng. D-dimer phải theo ngưỡng xét nghiệm và phác đồ đã chọn.',how:'PE cộng bảy mục có trọng số, trên 4 là nhiều khả năng trong mô hình hai mức. DVT gốc có chín mục dương mỗi mục 1 điểm và trừ 2 nếu chẩn đoán khác ít nhất cũng khả dĩ; từ 2 là nhiều khả năng.',source:'Wells PS và cs., Lancet 1997 và N Engl J Med 2003 (DVT); Wells PS và cs., Thromb Haemost 2000 (PE)',doi:''}},
-  spesi:{guide:null,ranges:{},
-    info:{use:'Nhận diện nhóm thuyên tắc phổi cấp nguy cơ tử vong 30 ngày thấp khi không có mục nào, sau khi đã loại trừ mất ổn định huyết động.',limits:'Điểm từ 1 không tự nó phân biệt nguy cơ trung bình-thấp với trung bình-cao; vẫn cần hình ảnh thất phải và troponin theo ESC, và quyết định xuất viện còn phụ thuộc oxy, đau, bệnh đồng mắc cùng điều kiện theo dõi.',how:'Sáu mục mỗi mục 1 điểm: tuổi trên 80, ung thư, bệnh tim phổi mạn, nhịp tim từ 110, huyết áp tâm thu dưới 100 và SpO2 dưới 90%; 0 là thấp, từ 1 là không thấp.',source:'Jiménez D và cs., Arch Intern Med 2010',doi:''}},
-  h2fpef:{guide:null,ranges:{},
-    info:{use:'Ước tính xác suất HFpEF ở người khó thở khi gắng sức chưa rõ nguyên nhân và phân suất tống máu bảo tồn.',limits:'Nhóm 2–5 thường chưa kết luận được và có thể cần siêu âm gắng sức hoặc huyết động xâm lấn; rung nhĩ chiếm 3 điểm nên thang dễ cao dù khó thở do nguyên nhân khác.',how:'BMI trên 30 được 2, rung nhĩ 3, còn dùng ít nhất hai thuốc hạ áp, áp lực động mạch phổi tâm thu trên 35 mmHg, tuổi trên 60 và E/e′ trên 9 mỗi mục 1; tổng 0–9.',source:'Reddy YNV và cs., Circulation 2018',doi:'10.1161/CIRCULATIONAHA.118.034646'}},
+    info:{use:'Ước tính xác suất lâm sàng trước xét nghiệm khi nghi thuyên tắc phổi hoặc huyết khối tĩnh mạch sâu chi dưới, nhằm chọn D-dimer hay hình ảnh.',limits:'Không dùng để trì hoãn hồi sức/CTPA khi huyết động không ổn định; thang DVT không dành cho chi trên, còn mục chẩn đoán khả dĩ nhất phụ thuộc phán đoán lâm sàng. D-dimer phải theo ngưỡng xét nghiệm và phác đồ đã chọn.',how:'PE cộng bảy mục có trọng số: hai mức ≤4/>4, ba mức <2, 2–6, >6. DVT: hai mức <2/≥2, ba mức ≤0, 1–2, ≥3. App hiện cả hai mô hình và không trộn Wells với D-dimer hiệu chỉnh tuổi hay YEARS một cách vô điều kiện — đó là các phác đồ riêng.',source:'Wells PS và cs., Lancet 1997 và N Engl J Med 2003 (DVT); Wells PS và cs., Thromb Haemost 2000 (PE)',doi:''}},
+  spesi:{guide:'Jiménez 2010 · ESC PE, AHA/ACC PE 2026',ranges:{},
+    info:{use:'Nhận diện nhóm thuyên tắc phổi cấp nguy cơ tử vong 30 ngày thấp khi không có mục nào, sau khi đã loại trừ mất ổn định huyết động.',limits:'Điểm từ 1 không tự nó phân biệt nguy cơ trung bình-thấp với trung bình-cao; vẫn cần hình ảnh thất phải và troponin theo ESC, và quyết định xuất viện còn phụ thuộc oxy, đau, bệnh đồng mắc cùng điều kiện theo dõi.',how:'Sáu mục mỗi mục 1 điểm: tuổi trên 80, ung thư, bệnh tim phổi mạn, nhịp tim từ 110, huyết áp tâm thu dưới 100 và SpO2 dưới 90%; 0 là điểm độ nặng thấp, từ 1 là điểm độ nặng tăng/không thấp — không phải thuyên tắc phổi nguy cơ cao, vì nguy cơ cao cần mất ổn định huyết động. AHA/ACC PE 2026 xếp bối cảnh A–E; chi tiết từng hạng chưa tiếp cận văn bản gốc.',source:'Jiménez D và cs., Arch Intern Med 2010',doi:''}},
+  h2fpef:{guide:'Reddy 2018 · ESC suy tim 2026',ranges:{},
+    info:{use:'Ước tính dải xác suất HFpEF ở người khó thở khi gắng sức chưa rõ nguyên nhân và LVEF ≥50%. ESC suy tim 2026 mở rộng HFrEF cho LVEF <50% và bỏ HFmrEF, nên thang này chỉ thuộc nhánh LVEF bảo tồn.',limits:'Nhóm 2–5 thường chưa kết luận được và có thể cần siêu âm gắng sức hoặc huyết động xâm lấn; rung nhĩ chiếm 3 điểm nên thang dễ cao dù khó thở do nguyên nhân khác.',how:'BMI trên 30 được 2, rung nhĩ 3, còn dùng ít nhất hai thuốc hạ áp, áp lực động mạch phổi tâm thu trên 35 mmHg, tuổi trên 60 và E/e′ trên 9 mỗi mục 1; tổng 0–9.',source:'Reddy YNV và cs., Circulation 2018',doi:'10.1161/CIRCULATIONAHA.118.034646'}},
   qtc:{guide:null,ranges:{qt:{phys:[200,800],apply:null,unit:'ms'},hr:{phys:[20,300],apply:null,unit:'lần/phút'}},
-    info:{use:'Chuẩn hóa khoảng QT theo nhịp tim để sàng lọc QT kéo dài và theo dõi thuốc có nguy cơ xoắn đỉnh.',limits:'Công thức kém tin cậy khi QRS rộng, rung nhĩ, sóng U dính sóng T hoặc nhịp rất nhanh/chậm; ngưỡng 450/460 ms chủ yếu gắn với Bazett, nên phải nói rõ công thức nào đang được dùng để gắn nhãn.',how:'RR tính bằng giây. Bazett lấy QT chia căn bậc hai RR; Fridericia lấy QT chia căn bậc ba RR và thường ít lệch hơn ở nhịp cực trị.',source:'Bazett HC, Heart 1920; Fridericia LS, Acta Med Scand 1920',doi:''}},
+    info:{use:'Chuẩn hóa khoảng QT theo nhịp tim để sàng lọc QT kéo dài và theo dõi thuốc có nguy cơ xoắn đỉnh.',limits:'Công thức kém tin cậy khi QRS rộng, rung nhĩ, sóng U dính sóng T hoặc nhịp rất nhanh/chậm; Kéo dài là QTc ≥450 ms ở nam, ≥460 ms ở nữ (không phải trên các số này); 470/480 ms xấp xỉ bách phân vị 99 và ≥500 ms là cảnh báo mạnh. App hiện cả Bazett lẫn Fridericia và ghi rõ công thức nào đang gắn nhãn.',how:'RR tính bằng giây. Bazett lấy QT chia căn bậc hai RR; Fridericia lấy QT chia căn bậc ba RR và thường ít lệch hơn ở nhịp cực trị.',source:'Bazett HC, Heart 1920; Fridericia LS, Acta Med Scand 1920',doi:''}},
   map:{guide:null,ranges:{sbp:{phys:[30,300],apply:null,unit:'mmHg'},dbp:{phys:[10,200],apply:null,unit:'mmHg'}},
-    info:{use:'Ước tính áp lực tưới máu động mạch trung bình từ huyết áp tâm thu và tâm trương đo không xâm lấn.',limits:'Công thức một phần ba chỉ là xấp xỉ và sai lệch khi nhịp rất nhanh, loạn nhịp, hẹp/hở van động mạch chủ nặng hoặc dùng bóng đối xung; mục tiêu 65 mmHg không phải mục tiêu chung cho mọi bệnh cảnh.',how:'MAP xấp xỉ bằng huyết áp tâm thu cộng hai lần huyết áp tâm trương, tất cả chia ba.',source:'Sinh lý tim mạch chuẩn; bối cảnh mục tiêu ban đầu trong sốc nhiễm khuẩn: Surviving Sepsis Campaign 2021',doi:''}},
-  gold:{guide:'GOLD 2025 (logic hiện tại)',ranges:{fev1:{phys:[5,150],apply:null,unit:'% dự đoán'},cat:{phys:[0,40],apply:null,unit:'điểm'},em:{phys:[0,20],apply:null,unit:'đợt'},es:{phys:[0,20],apply:null,unit:'đợt'}},
-    info:{use:'Sau khi đã xác nhận COPD bằng hô hấp ký, phân mức giới hạn luồng khí và nhóm ABE để chọn điều trị duy trì ban đầu.',limits:'FEV1 phần trăm dự đoán một mình không chẩn đoán COPD; cần FEV1/FVC sau giãn phế quản dưới 0,7 và bối cảnh lâm sàng. Logic nhóm E trong app là ngưỡng GOLD 2025, vì GOLD 2026 đã điều chỉnh tiêu chí quanh một đợt cấp vừa.',how:'GOLD 1–4 theo FEV1 từ 80, 50–79, 30–49 và dưới 30% dự đoán. Trong bản 2025, E khi có ít nhất hai đợt cấp vừa hoặc một đợt nhập viện; còn lại B nếu mMRC từ 2 hay CAT từ 10, bằng không là A.',source:'Global Initiative for Chronic Obstructive Lung Disease, GOLD Report 2025; đối chiếu thay đổi trong GOLD Report 2026',doi:''}},
+    info:{use:'Ước tính áp lực tưới máu động mạch trung bình từ huyết áp tâm thu và tâm trương đo không xâm lấn.',limits:'Công thức một phần ba chỉ là xấp xỉ và sai lệch khi nhịp rất nhanh, loạn nhịp, hẹp/hở van động mạch chủ nặng hoặc dùng bóng đối xung; mục tiêu 65 mmHg không phải mục tiêu chung cho mọi bệnh cảnh: ngoài sốc nhiễm khuẩn app chỉ báo con số, không tô đỏ và không gợi dịch hay vận mạch. Tiêu chí định nghĩa sốc nhiễm khuẩn Sepsis-3 (cần vận mạch giữ MAP ≥65 kèm lactate >2 mmol/L dù đã bù dịch) khác với mục tiêu điều trị ban đầu.',how:'MAP xấp xỉ bằng huyết áp tâm thu cộng hai lần huyết áp tâm trương, tất cả chia ba.',source:'Sinh lý tim mạch chuẩn; mục tiêu ban đầu trong sốc nhiễm khuẩn: Surviving Sepsis Campaign 2026 (65 mmHg, khoảng 60–65 khi tuổi ≥65)',doi:''}},
+  gold:{guide:'GOLD 2026',ranges:{fev1:{phys:[5,150],apply:null,unit:'% dự đoán'},cat:{phys:[0,40],apply:null,unit:'điểm'},em:{phys:[0,20],apply:null,unit:'đợt'},es:{phys:[0,20],apply:null,unit:'đợt'}},
+    info:{use:'Sau khi đã xác nhận COPD bằng hô hấp ký, phân mức giới hạn luồng khí và nhóm ABE để chọn điều trị duy trì ban đầu.',limits:'FEV1 phần trăm dự đoán một mình không chẩn đoán COPD; cần FEV1/FVC sau giãn phế quản dưới 0,7 và bối cảnh lâm sàng. GOLD 2026 chính thức: E khi có từ một đợt cấp vừa hoặc nặng trong năm trước; A/B chỉ khi không có đợt cấp nào. Hướng dẫn COPD Bộ Y tế 2023 vẫn dùng ABCD của GOLD 2022, và ERS/ATS dùng giới hạn dưới bình thường (LLN) thay vì tỷ số cố định 0,7 — app theo GOLD 2026 và ghi rõ bất đồng này. ABE dùng để khởi trị, không chấm lại ở mỗi lần tái khám.',how:'GOLD 1–4 theo FEV1 từ 80, 50–79, 30–49 và dưới 30% dự đoán. GOLD 2026: E khi ≥1 đợt cấp vừa (corticoid toàn thân và/hoặc kháng sinh) hoặc nặng (cấp cứu hoặc nhập viện) trong năm trước. Khi không có đợt cấp, B nếu triệu chứng nhiều (mMRC ≥2 hoặc CAAT ≥10), bằng không là A; khi mMRC và CAAT bất đồng, app để CAAT quyết định triệu chứng và hiện cảnh báo — đây là lựa chọn thiết kế của app, vì GOLD khuyến khích bộ câu hỏi toàn diện hơn là một câu khó thở.',source:'Global Initiative for Chronic Obstructive Lung Disease, GOLD Report 2026; hướng dẫn COPD Bộ Y tế 2023 (ABCD 2022) để đối chiếu',doi:''}},
   mmrc:{guide:'GOLD 2026',ranges:{},
     info:{use:'Đo mức khó thở liên quan hoạt động hằng ngày, thường dùng trong đánh giá triệu chứng COPD.',limits:'Chỉ đo khó thở, không đo ho, đờm, giấc ngủ hay năng lượng; bệnh tim, thiếu máu và thể lực kém cũng làm điểm cao.',how:'Chọn một độ từ 0, chỉ khó thở khi gắng sức nặng, đến 4, quá khó thở để ra khỏi nhà hoặc thay quần áo; từ 2 thường xem là nhiều triệu chứng trong GOLD.',source:'Bestall JC và cs., Thorax 1999; GOLD Report 2026',doi:''}},
-  cat:{guide:'GOLD 2026',ranges:{},
+  cat:{guide:'GOLD 2026 (CAAT, trước đây CAT)',ranges:{},
     info:{use:'Đo tác động tổng thể của COPD lên sức khỏe bằng tám câu hỏi do người bệnh tự đánh giá.',limits:'Không chẩn đoán COPD và không thay tiền sử đợt cấp hay hô hấp ký; điểm có thể tăng do bệnh đồng mắc và trạng thái tâm lý.',how:'Tám mục, mỗi mục 0–5, tổng 0–40; dưới 10 là tác động thấp, 10–20 trung bình, 21–30 cao và trên 30 rất cao.',source:'Jones PW và cs., Eur Respir J 2009; GOLD Report 2026',doi:''}},
-  arf:{guide:'Chưa xác minh nguồn chuẩn',ranges:{},
-    info:{use:'Nhắc nhanh các dấu hiệu nặng của suy hô hấp cấp trong lúc đang đánh giá và hỗ trợ oxy.',limits:'Đây là bảng ghép lâm sàng chưa tìm thấy nghiên cứu thẩm định hay văn bản gốc đủ rõ trong lần rà soát này; không nên dùng nhãn trung bình/nặng/nguy kịch của nó để quyết định đặt nội khí quản thay cho khám, khí máu và đáp ứng điều trị.',how:'App lấy mức nặng nhất trong năm mục tri giác, nhịp thở, SpO2, tím tái/vã mồ hôi và pH; cách lấy giá trị lớn nhất này chưa được thẩm định như một thang điểm.',source:'Chưa xác minh được tài liệu gốc của bảng ghép này',doi:''}},
-  curb65:{guide:null,ranges:{},
-    info:{use:'Hỗ trợ tiên lượng tử vong 30 ngày và quyết định nơi điều trị trong viêm phổi mắc phải cộng đồng ở người lớn.',limits:'Không xét giảm oxy máu, bệnh đồng mắc, khả năng uống thuốc hay hoàn cảnh xã hội; người trẻ nặng có thể điểm thấp. CRB-65 bỏ urea có ngưỡng riêng, không phải chỉ để trống một mục của CURB-65.',how:'Mỗi mục lú lẫn mới, urea trên 7 mmol/L, nhịp thở từ 30, huyết áp thấp và tuổi từ 65 được 1 điểm; 0–1 thấp, 2 trung bình, 3–5 cao.',source:'Lim WS và cs., Thorax 2003',doi:''}},
+  arf:{guide:'1493/QĐ-BYT 2015 (định tính)',ranges:{},
+    info:{use:'Đối chiếu khí máu và danh sách dấu hiệu lâm sàng với mô tả suy hô hấp cấp của Bộ Y tế 2015 trong lúc đang đánh giá và hỗ trợ oxy.',limits:'Bảng ba mức trung bình/nặng/nguy kịch của bản trước không có trong 1493/QĐ-BYT 2015 nên đã bị bỏ. Văn bản 2015 mô tả hai mức nặng và nguy kịch một cách định tính và chưa được thẩm định như thang điểm; app vì thế không phân độ tự động và không tự chỉ định đặt nội khí quản.',how:'Tiêu chí khí máu 2015: PaO2 <60 mmHg khi thở khí phòng và/hoặc PaCO2 >50 mmHg, đặt cạnh các dấu hiệu lâm sàng định tính. Bác sĩ tự xếp nặng hay nguy kịch từ toàn cảnh, khí máu và đáp ứng điều trị.',source:'Bộ Y tế, 1493/QĐ-BYT 2015 (suy hô hấp cấp)',doi:''}},
+  curb65:{guide:'Lim 2003 · ATS/IDSA 2019, NICE NG250 2025',ranges:{},
+    info:{use:'Hỗ trợ tiên lượng tử vong 30 ngày và quyết định nơi điều trị trong viêm phổi mắc phải cộng đồng ở người lớn.',limits:'Không xét giảm oxy máu, bệnh đồng mắc, khả năng uống thuốc hay hoàn cảnh xã hội; người trẻ nặng có thể điểm thấp. CRB-65 bỏ urea có ngưỡng riêng, không phải chỉ để trống một mục của CURB-65.',how:'Mỗi mục lú lẫn mới, urea trên 7 mmol/L (BUN >19,6 mg/dL), nhịp thở từ 30, huyết áp thấp và tuổi từ 65 được 1 điểm; 0–1 thấp, 2 trung bình, 3–5 cao. ATS/IDSA 2019 ưu tiên PSI hơn CURB-65 cho quyết định nhập viện khi tính được, còn NICE NG250 (2025) vẫn giữ CURB-65; ICU xét theo tiêu chí viêm phổi nặng ATS (1 chính hoặc ≥3 phụ), không theo mốc CURB.',source:'Lim WS và cs., Thorax 2003',doi:''}},
   pf:{guide:null,ranges:{pao2:{phys:[20,700],apply:null,unit:'mmHg'},spo2:{phys:[30,100],apply:null,unit:'%'},fio2:{phys:[21,100],apply:null,unit:'%'}},
-    info:{use:'Chuẩn hóa mức oxy hóa theo FiO2 và, khi đủ các tiêu chí còn lại, xếp mức ARDS ở người đặt nội khí quản.',limits:'Tỷ số một mình không chẩn đoán ARDS; cần khởi phát trong một tuần, mờ hai bên không giải thích đủ bởi suy tim/quá tải dịch và điều kiện hỗ trợ hô hấp. S/F chỉ dùng khi SpO2 không quá 97%.',how:'P/F bằng PaO2 mmHg chia FiO2 dạng thập phân; S/F thay PaO2 bằng SpO2 phần trăm. ARDS đặt nội khí quản: nhẹ P/F trên 200 đến 300, trung bình trên 100 đến 200, nặng không quá 100, với PEEP ít nhất 5 cmH2O.',source:'Matthay MA và cs., A New Global Definition of ARDS, Am J Respir Crit Care Med 2024',doi:'10.1164/rccm.202303-0558WS'}},
+    info:{use:'Chuẩn hóa mức oxy hóa theo FiO2 và, khi đủ các tiêu chí còn lại, xếp mức ARDS ở người đặt nội khí quản.',limits:'Tỷ số một mình không chẩn đoán ARDS; cần khởi phát trong một tuần, mờ hai bên không giải thích đủ bởi suy tim/quá tải dịch và điều kiện hỗ trợ hô hấp. S/F chỉ dùng khi SpO2 không quá 97%.',how:'P/F bằng PaO2 mmHg chia FiO2 dạng thập phân; S/F thay PaO2 bằng SpO2 phần trăm. Ở người đặt nội khí quản với PEEP ≥5 cmH2O, định nghĩa toàn cầu 2024 phân độ được cả bằng P/F (200< P/F ≤300, 100< P/F ≤200, ≤100) lẫn S/F (235< S/F ≤315, 148< S/F ≤235, ≤148; S/F chỉ khi SpO2 ≤97%). Chưa đặt nội khí quản thì chỉ có ngưỡng vào định nghĩa, không có phân độ. App phân dải trước khi làm tròn.',source:'Matthay MA và cs., A New Global Definition of ARDS, Am J Respir Crit Care Med 2024',doi:'10.1164/rccm.202303-0558WS'}},
   act:{guide:'GINA 2026',ranges:{},
-    info:{use:'Đánh giá kiểm soát triệu chứng hen trong bốn tuần qua ở người từ 12 tuổi và theo dõi đáp ứng điều trị.',limits:'Không đo nguy cơ đợt cấp tương lai, chức năng phổi, kỹ thuật hít hay tuân thủ; điểm tốt vẫn có thể đi kèm nguy cơ đợt cấp cao.',how:'Năm câu hỏi, mỗi câu 1–5, tổng 5–25; 25 là kiểm soát hoàn toàn, 20–24 kiểm soát tốt và không quá 19 là chưa kiểm soát tốt.',source:'Nathan RA và cs., J Allergy Clin Immunol 2004; GINA Strategy Report 2026',doi:''}},
+    info:{use:'Đánh giá kiểm soát triệu chứng hen trong bốn tuần qua ở người từ 12 tuổi và theo dõi đáp ứng điều trị.',limits:'Không đo nguy cơ đợt cấp tương lai, chức năng phổi, kỹ thuật hít hay tuân thủ; điểm tốt vẫn có thể đi kèm nguy cơ đợt cấp cao.',how:'Năm câu hỏi, mỗi câu 1–5, tổng 5–25; 20–25 là kiểm soát tốt (25 là hoàn toàn), 16–19 chưa kiểm soát tốt, 5–15 kiểm soát rất kém.',source:'Nathan RA và cs., J Allergy Clin Immunol 2004; GINA Strategy Report 2026',doi:''}},
   bode:{guide:null,ranges:{},
-    info:{use:'Tiên lượng sống còn COPD bằng chỉ số đa chiều gồm dinh dưỡng, tắc nghẽn, khó thở và khả năng gắng sức.',limits:'Cần nghiệm pháp đi bộ sáu phút chuẩn hóa; phần trăm sống còn từ đoàn hệ cũ không nên xem là dự báo cá nhân chính xác trong điều trị hiện đại.',how:'BMI không quá 21 được 1; FEV1, mMRC và quãng đi bộ sáu phút mỗi mục 0–3 theo dải công bố, tổng 0–10.',source:'Celli BR và cs., N Engl J Med 2004',doi:''}},
+    info:{use:'Tiên lượng sống còn COPD bằng chỉ số đa chiều gồm dinh dưỡng, tắc nghẽn, khó thở và khả năng gắng sức.',limits:'Cần nghiệm pháp đi bộ sáu phút chuẩn hóa; phần trăm sống còn là của đoàn hệ 2004, trước điều trị hiện đại, nên app không đưa nó vào hồ sơ và không trình bày như dự báo cá nhân.',how:'BMI không quá 21 được 1; FEV1, mMRC và quãng đi bộ sáu phút mỗi mục 0–3 theo dải công bố, tổng 0–10.',source:'Celli BR và cs., N Engl J Med 2004',doi:''}},
   score2dm:{guide:'ESC 2023 đái tháo đường',ranges:{age:{phys:[0,120],apply:[40,69],unit:'tuổi'},sbp:{phys:[50,300],apply:null,unit:'mmHg'},tc:{phys:[1,20],apply:null,unit:'mmol/L'},hdl:{phys:[0.2,4],apply:null,unit:'mmol/L'},dmAge:{phys:[0,120],apply:null,unit:'tuổi'},hba1c:{phys:[3,20],apply:null,unit:'%'},egfr:{phys:[2,200],apply:null,unit:'mL/min/1,73m²'}},
-    info:{use:'Ước tính nguy cơ tim mạch 10 năm ở người đái tháo đường típ 2 từ 40 đến 69 tuổi chưa có ASCVD hay tổn thương cơ quan đích nặng.',limits:'Mô hình hiệu chuẩn cho châu Âu và không có vùng Việt Nam; tổn thương cơ quan đích nặng của ESC rộng hơn hai ví dụ trong app. Bản này đã sửa lỗi tương tác tuổi–đái tháo đường của bản trước theo phụ lục phương pháp gốc.',how:'Mở rộng SCORE2 bằng tuổi chẩn đoán đái tháo đường, HbA1c IFCC và log eGFR cùng số hạng bình phương, rồi hiệu chuẩn theo giới và vùng nguy cơ châu Âu.',source:'SCORE2-Diabetes Working Group, Eur Heart J 2023; ESC đái tháo đường và bệnh tim mạch 2023',doi:'10.1093/eurheartj/ehad260'}},
-  bmi:{guide:null,ranges:{wt:{phys:[2,400],apply:null,unit:'kg'},ht:{phys:[50,250],apply:null,unit:'cm'}},
-    info:{use:'Phân loại cân nặng người trưởng thành châu Á, đồng thời tính diện tích da và cân nặng lý tưởng tham khảo.',limits:'BMI không phân biệt cơ với mỡ và không dùng các ngưỡng này cho trẻ em, thai kỳ hay phù/cổ trướng nhiều; vòng eo vẫn cần thiết. Cân nặng lý tưởng Devine không phải cân nặng mục tiêu cho mọi quyết định liều thuốc.',how:'BMI bằng kg chia bình phương chiều cao mét; ngưỡng châu Á 23, 25 và 30. BSA Mosteller bằng căn bậc hai của cân nặng nhân chiều cao cm chia 3600.',source:'IDI/WPRO, The Asia-Pacific Perspective 2000; Mosteller RD, N Engl J Med 1987; Devine BJ 1974',doi:''}},
-  glucose:{guide:null,ranges:{glu:{phys:[0.5,100],apply:null,unit:'mmol/L'},a1c:{phys:[3,20],apply:null,unit:'%'}},
-    info:{use:'Quy đổi glucose giữa mmol/L và mg/dL, và diễn giải HbA1c thành glucose trung bình ước tính để trao đổi với người bệnh.',limits:'eAG là giá trị trung bình quần thể, không thay glucose đo thật; HbA1c lệch khi thiếu máu, bệnh huyết sắc tố, thai kỳ, suy thận nặng hoặc hồng cầu sống bất thường.',how:'Glucose mg/dL xấp xỉ mmol/L nhân 18,018. eAG mg/dL bằng 28,7 nhân HbA1c trừ 46,7; bản mmol/L trong app là 1,59 nhân HbA1c trừ 2,59.',source:'Nathan DM và cs., Diabetes Care 2008 (ADAG); ADA Standards of Care 2026',doi:''}},
-  corr_na:{guide:'Katz 1973 · Hillier 1999',ranges:{na:{phys:[80,200],apply:null,unit:'mmol/L'},glu:{phys:[0.5,100],apply:null,unit:'mmol/L'}},
-    info:{use:'Ước tính natri sẽ ra sao khi glucose trở về gần bình thường trong tăng glucose máu nặng, hỗ trợ hiểu trương lực và chọn dịch.',limits:'Là hiệu chỉnh kinh nghiệm, không phải natri đo được; hai hệ số cho kết quả khác nhau đáng kể ở glucose rất cao và không nên dùng một mình để quyết định tốc độ truyền.',how:'Cộng 1,6 theo Katz hoặc 2,4 theo Hillier cho mỗi 5,55 mmol/L glucose vượt 5,55 mmol/L.',source:'Katz MA, N Engl J Med 1973; Hillier TA và cs., Am J Med 1999',doi:''}},
-  osm_ag:{guide:null,ranges:{na:{phys:[80,200],apply:null,unit:'mmol/L'},cl:{phys:[50,170],apply:null,unit:'mmol/L'},hco3:{phys:[2,60],apply:null,unit:'mmol/L'},glu:{phys:[0.5,100],apply:null,unit:'mmol/L'},urea:{phys:[0.5,100],apply:null,unit:'mmol/L'},alb:{phys:[5,70],apply:null,unit:'g/L'}},
-    info:{use:'Tính áp lực thẩm thấu huyết thanh và khoảng trống anion có hiệu chỉnh albumin khi đánh giá tăng glucose máu hay toan chuyển hóa.',limits:'Tiêu chí HHS dùng áp lực thẩm thấu hiệu quả không có urea; app hiện cả hai và chỉ so số hiệu quả với mốc 320. Khoảng tham chiếu anion gap phụ thuộc xét nghiệm.',how:'Áp lực thẩm thấu toàn phần bằng hai lần natri cộng glucose cộng urea, đều theo mmol/L. Anion gap bằng natri trừ clorua trừ bicarbonate, rồi cộng 0,25 cho mỗi g/L albumin dưới 40.',source:'Figge J và cs., J Lab Clin Med 1998; ADA Standards of Care 2026 cho bối cảnh cấp cứu tăng glucose',doi:''}},
-  corr_ca:{guide:null,ranges:{ca:{phys:[0.5,5],apply:null,unit:'mmol/L'},alb:{phys:[5,70],apply:null,unit:'g/L'}},
-    info:{use:'Ước tính canxi toàn phần khi albumin bất thường và chưa có canxi ion hóa.',limits:'Hiệu chỉnh thường sai ở bệnh thận mạn, bệnh nặng, rối loạn pH hay paraprotein; quyết định quan trọng nên dựa trên canxi ion hóa.',how:'Canxi hiệu chỉnh mmol/L bằng canxi đo cộng 0,02 nhân hiệu 40 trừ albumin g/L.',source:'Payne RB và cs., Br Med J 1973',doi:''}},
-  bwps:{guide:null,ranges:{},
-    info:{use:'Hỗ trợ nhận diện cơn bão giáp từ nhiệt độ, thần kinh, tiêu hóa-gan, nhịp tim, suy tim, rung nhĩ và yếu tố thúc đẩy.',limits:'Nhiễm khuẩn và bệnh nặng khác có thể làm điểm cao, trong khi chẹn beta hay hạ sốt có thể làm điểm thấp giả; không chờ đủ điểm mới điều trị nếu lâm sàng rất gợi ý.',how:'Cộng điểm có trọng số của bảy nhóm; dưới 25 ít khả năng, 25–44 dọa bão giáp và từ 45 rất gợi ý bão giáp trong thang gốc.',source:'Burch HB, Wartofsky L, Endocrinol Metab Clin North Am 1993',doi:''}},
-  findrisc:{guide:null,ranges:{},
-    info:{use:'Sàng lọc không xâm lấn nguy cơ đái tháo đường típ 2 trong 10 năm để quyết định ai nên xét nghiệm glucose hoặc HbA1c.',limits:'Ngưỡng BMI và vòng eo lấy từ quần thể Phần Lan nên có thể kém nhạy ở người Việt Nam, nơi nguy cơ tăng ở BMI thấp hơn; điểm không chẩn đoán đái tháo đường.',how:'Tám câu hỏi về tuổi, BMI, vòng eo, vận động, rau quả, thuốc tăng huyết áp, glucose cao trước đây và tiền sử gia đình, tổng 0–26.',source:'Lindström J, Tuomilehto J, Diabetes Care 2003',doi:''}},
-  lt4:{guide:null,ranges:{wt:{phys:[2,400],apply:null,unit:'kg'}},
-    info:{use:'Ước tính liều levothyroxine thay thế đầy đủ ở người trưởng thành suy giáp nguyên phát và nhắc khởi liều thấp khi cao tuổi hay bệnh mạch vành.',limits:'Không áp dụng máy móc cho suy giáp trung ương, sau ung thư tuyến giáp cần ức chế TSH, hấp thu kém hay béo phì nặng. Thai kỳ cần chỉnh theo liều trước thai và TSH từng tam cá nguyệt, không chỉ nhân cân nặng hiện tại.',how:'Liều đầy đủ thường khoảng 1,6 mcg/kg/ngày ở người trẻ khỏe; người cao tuổi hoặc bệnh mạch vành thường bắt đầu 12,5–25 mcg/ngày rồi chỉnh theo TSH sau bốn đến sáu tuần.',source:'Jonklaas J và cs., Thyroid 2014 (American Thyroid Association)',doi:''}},
+    info:{use:'Ước tính nguy cơ tim mạch 10 năm ở người đái tháo đường típ 2 từ 40 đến 69 tuổi chưa có ASCVD hay tổn thương cơ quan đích nặng.',limits:'Mô hình hiệu chuẩn cho châu Âu và không có vùng Việt Nam; tổn thương cơ quan đích nặng của ESC 2023 gồm eGFR <45, hoặc eGFR 45–59 kèm uACR 3–30 mg/mmol, hoặc uACR >30 mg/mmol (>300 mg/g), hoặc bệnh vi mạch ở ít nhất ba vị trí — app ghi đủ cả bốn ở ô tích. Bản này đã sửa lỗi tương tác tuổi–đái tháo đường của bản trước theo phụ lục phương pháp gốc.',how:'Mở rộng SCORE2 bằng tuổi chẩn đoán đái tháo đường, HbA1c IFCC và log eGFR cùng số hạng bình phương, rồi hiệu chuẩn theo giới và vùng nguy cơ châu Âu.',source:'SCORE2-Diabetes Working Group, Eur Heart J 2023; ESC đái tháo đường và bệnh tim mạch 2023',doi:'10.1093/eurheartj/ehad260'}},
+  bmi:{guide:'Asia-Pacific (IDI/WPRO) 2000',ranges:{wt:{phys:[2,400],apply:null,unit:'kg'},ht:{phys:[50,250],apply:null,unit:'cm'}},
+    info:{use:'Phân loại cân nặng người trưởng thành châu Á, đồng thời tính diện tích da và cân nặng lý tưởng tham khảo.',limits:'BMI không phân biệt cơ với mỡ và không dùng các ngưỡng này cho trẻ em, thai kỳ hay phù/cổ trướng nhiều; vòng eo vẫn cần thiết. Cân nặng lý tưởng Devine không phải cân nặng mục tiêu cho mọi quyết định liều thuốc.',how:'BMI bằng kg chia bình phương chiều cao mét; ngưỡng châu Á 23, 25 và 30 theo Asia-Pacific 2000; app hiện song song phân loại quốc tế 25/30 vì hai hệ vẫn cùng tồn tại trong hồ sơ và nghiên cứu, và nhắc vòng eo vì BMI không nhìn thấy mỡ nội tạng. BSA Mosteller bằng căn bậc hai của cân nặng nhân chiều cao cm chia 3600.',source:'IDI/WPRO, The Asia-Pacific Perspective 2000; Mosteller RD, N Engl J Med 1987; Devine BJ 1974',doi:''}},
+  glucose:{guide:'ADA 2026 · ADAG 2008',ranges:{glu:{phys:[0.5,100],apply:null,unit:'mmol/L'},a1c:{phys:[3,20],apply:null,unit:'%'}},
+    info:{use:'Quy đổi glucose giữa mmol/L và mg/dL, và diễn giải HbA1c thành glucose trung bình ước tính để trao đổi với người bệnh.',limits:'eAG là giá trị trung bình quần thể, không thay glucose đo thật; HbA1c lệch khi thiếu máu, bệnh huyết sắc tố, thai kỳ, suy thận nặng hoặc hồng cầu sống bất thường. App hỏi bối cảnh vì cùng một HbA1c mang hai nghĩa: chưa chẩn đoán thì 5,7–6,4% là tiền đái tháo đường và ≥6,5% là vùng chẩn đoán cần hai kết quả bất thường xác nhận (trừ tăng glucose rõ kèm triệu chứng); đã đái tháo đường thì mục tiêu cá thể hóa — dưới 7% cho nhiều người, dưới 6,5% nếu đạt được an toàn, dưới 8% khi suy yếu. Không còn dải màu 6,5/7,5 tự đặt.',how:'Glucose mg/dL xấp xỉ mmol/L nhân 18,018. eAG mg/dL bằng 28,7 nhân HbA1c trừ 46,7; bản mmol/L trong app là 1,59 nhân HbA1c trừ 2,59.',source:'Nathan DM và cs., Diabetes Care 2008 (ADAG); ADA Standards of Care 2026',doi:''}},
+  corr_na:{guide:'Katz 1973 · Hillier 1999 · ADA/EASD 2024',ranges:{na:{phys:[80,200],apply:null,unit:'mmol/L'},glu:{phys:[0.5,100],apply:null,unit:'mmol/L'}},
+    info:{use:'Ước tính natri sẽ ra sao khi glucose trở về gần bình thường trong tăng glucose máu nặng, hỗ trợ hiểu trương lực. App không chọn dịch truyền thay bác sĩ.',limits:'Là hiệu chỉnh kinh nghiệm, không phải natri đo được; hai hệ số cho kết quả khác nhau đáng kể ở glucose rất cao và không nên dùng một mình để quyết định tốc độ truyền.',how:'Cộng 1,6 theo Katz hoặc 2,4 theo Hillier cho mỗi 5,55 mmol/L glucose vượt 5,55 mmol/L.',source:'Katz MA, N Engl J Med 1973; Hillier TA và cs., Am J Med 1999',doi:''}},
+  osm_ag:{guide:'ADA/EASD 2024 (Umpierrez) · ADA 2026',ranges:{na:{phys:[80,200],apply:null,unit:'mmol/L'},cl:{phys:[50,170],apply:null,unit:'mmol/L'},hco3:{phys:[2,60],apply:null,unit:'mmol/L'},glu:{phys:[0.5,100],apply:null,unit:'mmol/L'},urea:{phys:[0.5,100],apply:null,unit:'mmol/L'},alb:{phys:[5,70],apply:null,unit:'g/L'}},
+    info:{use:'Tính áp lực thẩm thấu huyết thanh và khoảng trống anion có hiệu chỉnh albumin khi đánh giá tăng glucose máu hay toan chuyển hóa.',limits:'Tăng thẩm thấu theo đồng thuận ADA/EASD 2024 là hiệu quả >300 mOsm/kg hoặc toàn phần >320; app chỉ nói đạt hay chưa đạt tiêu chí thẩm thấu của HHS, vì thẩm thấu và anion gap đơn độc không chẩn đoán được HHS hay DKA. DKA 2024 cần glucose ≥11,1 mmol/L hoặc tiền sử đái tháo đường, kèm β-hydroxybutyrate ≥3,0 mmol/L hoặc ceton niệu ≥2+, và pH <7,3 và/hoặc HCO3 <18 mmol/L — anion gap không còn là tiêu chí hàng đầu. Khoảng tham chiếu anion gap phụ thuộc xét nghiệm.',how:'Áp lực thẩm thấu toàn phần bằng hai lần natri cộng glucose cộng urea, đều theo mmol/L. Anion gap bằng natri trừ clorua trừ bicarbonate, rồi cộng 0,25 cho mỗi g/L albumin dưới 40.',source:'Figge J và cs., J Lab Clin Med 1991 (protein huyết thanh) và Crit Care Med 1998 (anion gap, albumin); đồng thuận ADA/EASD về cấp cứu tăng glucose, Diabetes Care 2024; ADA Standards of Care 2026 cho bối cảnh cấp cứu tăng glucose',doi:''}},
+  corr_ca:{guide:'Payne 1973 · IOF/IFCC/EFLM 2026',ranges:{ca:{phys:[0.5,5],apply:null,unit:'mmol/L'},alb:{phys:[5,70],apply:null,unit:'g/L'}},
+    info:{use:'Công cụ học và đối chiếu số cũ khi albumin bất thường. IOF/IFCC/EFLM 2026 khuyên không báo canxi hiệu chỉnh thường quy, nên app không còn chẩn đoán hạ hay tăng canxi theo số này.',limits:'Hiệu chỉnh thường sai ở bệnh thận mạn, bệnh nặng, rối loạn pH hay paraprotein. Khi quyết định phụ thuộc vào canxi, hãy đo canxi ion hóa.',how:'Canxi hiệu chỉnh mmol/L bằng canxi đo cộng 0,02 nhân hiệu 40 trừ albumin g/L.',source:'Payne RB và cs., Br Med J 1973; IOF/IFCC/EFLM 2026 (không báo thường quy canxi hiệu chỉnh)',doi:''}},
+  bwps:{guide:'Burch-Wartofsky 1993 · ATA cường giáp 2016',ranges:{},
+    info:{use:'Hỗ trợ nhận diện cơn bão giáp từ nhiệt độ, thần kinh, tiêu hóa-gan, nhịp tim, suy tim, rung nhĩ và yếu tố thúc đẩy.',limits:'Nhiễm khuẩn và bệnh nặng khác có thể làm điểm cao, trong khi chẹn beta hay hạ sốt có thể làm điểm thấp giả; không chờ đủ điểm mới điều trị nếu lâm sàng rất gợi ý. ATA cường giáp 2016 vẫn là bản hiện hành của hội đó; ETA 2026 có biến thể khác ở bảng nhiệt độ, app giữ bảng Burch-Wartofsky gốc và ghi rõ thay vì trộn hai bảng.',how:'Cộng điểm có trọng số của bảy nhóm; dưới 25 ít khả năng, 25–44 dọa bão giáp và từ 45 rất gợi ý bão giáp trong thang gốc.',source:'Burch HB, Wartofsky L, Endocrinol Metab Clin North Am 1993',doi:''}},
+  findrisc:{guide:'FINDRISC sửa đổi châu Á (ModAsian)',ranges:{},
+    info:{use:'Sàng lọc không xâm lấn nguy cơ đái tháo đường típ 2 trong 10 năm để quyết định ai nên xét nghiệm glucose hoặc HbA1c.',limits:'App dùng ngưỡng ModAsian làm mặc định cho Việt Nam (BMI <23 = 0, 23–<25 = 1, ≥25 = 3; eo nam <82/82–90/>90 cm, nữ <72/72–80/>80 cm) thay vì ngưỡng Phần Lan, và bỏ phần trăm cá nhân Phần Lan vì nó không chuyển được sang dân số này. Điểm không chẩn đoán đái tháo đường; BMI ≥23 kèm yếu tố nguy cơ đã đủ lý do xét nghiệm, không cần chờ 15 điểm.',how:'Tám câu hỏi về tuổi, BMI, vòng eo, vận động, rau quả, thuốc tăng huyết áp, glucose cao trước đây và tiền sử gia đình, tổng 0–26.',source:'Lindström J, Tuomilehto J, Diabetes Care 2003; ngưỡng sửa đổi châu Á (ModAsian)',doi:''}},
+  lt4:{guide:'ATA 2014 · ETA 2025 · ATA thai kỳ 2026',ranges:{wt:{phys:[2,400],apply:null,unit:'kg'}},
+    info:{use:'Ước tính liều levothyroxine thay thế đầy đủ ở người trưởng thành suy giáp nguyên phát và nhắc khởi liều thấp khi cao tuổi hay bệnh mạch vành.',limits:'Không áp dụng máy móc cho suy giáp trung ương, sau ung thư tuyến giáp cần ức chế TSH, hấp thu kém hay béo phì nặng. Thai kỳ không có hệ số nhân chung: người đã dùng levothyroxine thường tăng khoảng 20–30% ngay khi thử thai dương tính (ATA thai kỳ 2026), còn mới chẩn đoán và suy giáp dưới lâm sàng là hai tình huống khác — app chỉ hướng dẫn bằng chữ ở nhánh thai, không tự tính liều.',how:'Liều đầy đủ thường khoảng 1,6 mcg/kg/ngày ở người trẻ khỏe; bệnh mạch vành thường bắt đầu 12,5–25 mcg/ngày; tuổi ≥65 là nhóm riêng, khởi thấp hơn liều đầy đủ và tăng chậm tùy lâm sàng chứ không tự động cùng liều với bệnh mạch vành. TSH kiểm tra lại sau 6 tuần (ETA 2025).',source:'Jonklaas J và cs., Thyroid 2014 (ATA); ETA suy giáp 2025; ATA thai kỳ 2026',doi:''}},
   egfr:{guide:'KDIGO 2024',ranges:{cr:{phys:[10,3000],apply:null,unit:'µmol/L'},age:{phys:[0,120],apply:[18,120],unit:'tuổi'}},
-    info:{use:'Ước tính mức lọc cầu thận ở người trưởng thành từ creatinine chuẩn hóa, tuổi và giới để phân giai đoạn thận và theo dõi xu hướng.',limits:'Chỉ đúng khi creatinine tương đối ổn định; lệch ở AKI, khối cơ cực trị, cắt cụt, thai kỳ, ăn nhiều thịt/creatine và thuốc chặn bài tiết creatinine. Cystatin C nên được cân nhắc khi quyết định phụ thuộc độ chính xác.',how:'CKD-EPI 2021 dùng hàm spline của creatinine chia 0,7 ở nữ hoặc 0,9 ở nam, nhân 0,9938 lũy thừa tuổi và 1,012 nếu nữ; không có hệ số chủng tộc.',source:'Inker LA và cs., N Engl J Med 2021; KDIGO CKD 2024',doi:''}},
-  crcl:{guide:null,ranges:{age:{phys:[0,120],apply:[18,120],unit:'tuổi'},wt:{phys:[2,400],apply:null,unit:'kg'},cr:{phys:[10,3000],apply:null,unit:'µmol/L'}},
-    info:{use:'Ước tính độ thanh thải creatinine khi nhãn thuốc hoặc nghiên cứu gốc dùng Cockcroft–Gault để chỉnh liều.',limits:'Cân nặng thực làm kết quả cao giả ở béo phì/phù và công thức hỏng khi creatinine chưa ổn định; không thay eGFR để chẩn đoán CKD. Giảm liều apixaban không dựa trên CrCl đơn độc.',how:'Lấy 140 trừ tuổi, nhân cân nặng kg, chia cho 72 nhân creatinine mg/dL; nữ nhân thêm 0,85.',source:'Cockcroft DW, Gault MH, Nephron 1976',doi:''}},
-  kdigo_ckd:{guide:'KDIGO 2024',ranges:{egfr:{phys:[2,200],apply:null,unit:'mL/min/1,73m²'},uacr:{phys:[0,1000],apply:null,unit:'mg/mmol'}},
-    info:{use:'Xếp bệnh thận mạn theo eGFR và albumin niệu, rồi đọc nguy cơ tổng hợp trên ma trận KDIGO để lên kế hoạch theo dõi.',limits:'CKD cần bất thường kéo dài ít nhất ba tháng; một eGFR hay uACR đơn độc trong bệnh cấp chưa đủ. Nguyên nhân bệnh thận vẫn là một phần của phân loại CGA.',how:'G1 từ 90 xuống G5 dưới 15 mL/min/1,73m²; A1 uACR dưới 3, A2 3–30 và A3 trên 30 mg/mmol. Ô giao nhau cho nguy cơ thấp, trung bình, cao hoặc rất cao.',source:'KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of CKD, Kidney Int 2024',doi:''}},
-  kdigo_aki:{guide:'KDIGO AKI 2012',ranges:{base:{phys:[10,3000],apply:null,unit:'µmol/L'},curr:{phys:[10,3000],apply:null,unit:'µmol/L'}},
-    info:{use:'Chẩn đoán và phân giai đoạn tổn thương thận cấp từ thay đổi creatinine, lượng nước tiểu và nhu cầu thay thế thận.',limits:'Thời gian là một phần của tiêu chí: tăng ít nhất 26,5 µmol/L phải trong 48 giờ, còn tăng ít nhất 1,5 lần phải đã biết hoặc giả định trong bảy ngày, nên app hỏi riêng và không phân độ theo creatinine khi chưa rõ. Creatinine nền không chắc chắn là nguồn sai lớn nhất.',how:'Giai đoạn 1 là 1,5–1,9 lần nền hoặc tăng ít nhất 26,5 µmol/L trong 48 giờ; 2 là 2–2,9 lần; 3 là từ 3 lần, tăng tới ít nhất 353,6 µmol/L, bắt đầu thay thế thận, hoặc tiêu chí nước tiểu tương ứng. Lấy giai đoạn nặng hơn giữa creatinine và nước tiểu.',source:'KDIGO Clinical Practice Guideline for Acute Kidney Injury, Kidney Int Suppl 2012',doi:''}},
+    info:{use:'Ước tính mức lọc cầu thận ở người trưởng thành từ creatinine chuẩn hóa, tuổi và giới để phân giai đoạn thận và theo dõi xu hướng.',limits:'Chỉ đúng khi creatinine tương đối ổn định; lệch ở AKI, khối cơ cực trị, cắt cụt, thai kỳ, ăn nhiều thịt/creatine và thuốc chặn bài tiết creatinine. Nhập thêm cystatin C thì app tính CKD-EPI 2021 creatinine–cystatin và lấy nó làm số chính, đúng hướng KDIGO 2024 khi quyết định phụ thuộc độ chính xác. Kết quả là hạng GFR của lần đo này, không phải chẩn đoán bệnh thận mạn từ một lần đo.',how:'CKD-EPI 2021 dùng hàm spline của creatinine chia 0,7 ở nữ hoặc 0,9 ở nam, nhân 0,9938 lũy thừa tuổi và 1,012 nếu nữ; không có hệ số chủng tộc. Bản creatinine–cystatin 2021: 135 × min(SCr/κ,1)^α × max(SCr/κ,1)^−0,544 × min(SCys/0,8,1)^−0,323 × max(SCys/0,8,1)^−0,778 × 0,9961^tuổi × 0,963 nếu nữ (κ 0,7/0,9, α −0,219/−0,144).',source:'Inker LA và cs., N Engl J Med 2021; KDIGO CKD 2024',doi:''}},
+  crcl:{guide:'Cockcroft-Gault 1976 · FDA 2024',ranges:{age:{phys:[0,120],apply:[18,120],unit:'tuổi'},wt:{phys:[2,400],apply:null,unit:'kg'},cr:{phys:[10,3000],apply:null,unit:'µmol/L'}},
+    info:{use:'Ước tính độ thanh thải creatinine khi nhãn thuốc hoặc nghiên cứu gốc dùng Cockcroft–Gault để chỉnh liều.',limits:'Cân nặng thực làm kết quả cao giả ở béo phì/phù và công thức hỏng khi creatinine chưa ổn định; không thay eGFR để chẩn đoán CKD. Không có luật chống đông chung suy từ một con số này: nhãn từng thuốc quyết định công thức và ngưỡng, và FDA 2024 chấp nhận eGFR tuyệt đối (không chuẩn hóa 1,73 m²) trong nhiều bối cảnh chỉnh liều.',how:'Lấy 140 trừ tuổi, nhân cân nặng kg, chia cho 72 nhân creatinine mg/dL; nữ nhân thêm 0,85.',source:'Cockcroft DW, Gault MH, Nephron 1976',doi:''}},
+  kdigo_ckd:{guide:'KDIGO 2024 · 2388/QĐ-BYT 2024',ranges:{egfr:{phys:[2,200],apply:null,unit:'mL/min/1,73m²'},uacr:{phys:[0,1000],apply:null,unit:'mg/mmol'}},
+    info:{use:'Xếp bệnh thận mạn theo eGFR và albumin niệu, rồi đọc nguy cơ tổng hợp trên ma trận KDIGO để lên kế hoạch theo dõi.',limits:'CKD cần bất thường kéo dài ít nhất ba tháng; một eGFR hay uACR đơn độc trong bệnh cấp chưa đủ. Nguyên nhân bệnh thận vẫn là một phần của phân loại CGA.',how:'G1 từ 90 xuống G5 dưới 15 mL/min/1,73m²; A1 uACR dưới 3, A2 3–30 và A3 trên 30 mg/mmol. Ô giao nhau cho nguy cơ và tần suất theo dõi tối thiểu mỗi năm của chính ô đó (G1: 1,1,3; G2: 1,1,3; G3a: 1,2,3; G3b: 2,3,3; G4: 3,3,4+; G5: 4+,4+,4+). Thuốc bảo vệ thận được đánh giá theo điều kiện của từng người, không tự động theo ô màu.',source:'KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of CKD, Kidney Int 2024',doi:''}},
+  kdigo_aki:{guide:'KDIGO AKI 2012 (2026 còn dự thảo)',ranges:{base:{phys:[10,3000],apply:null,unit:'µmol/L'},curr:{phys:[10,3000],apply:null,unit:'µmol/L'}},
+    info:{use:'Chẩn đoán và phân giai đoạn tổn thương thận cấp từ thay đổi creatinine, lượng nước tiểu và nhu cầu thay thế thận.',limits:'Thời gian là một phần của tiêu chí: tăng ít nhất 26,5 µmol/L phải trong 48 giờ, còn tăng ít nhất 1,5 lần phải đã biết hoặc giả định trong bảy ngày, nên app hỏi riêng và không phân độ theo creatinine khi chưa rõ. Creatinine nền không chắc chắn là nguồn sai lớn nhất.',how:'Giai đoạn 1 là 1,5–1,9 lần nền hoặc tăng ít nhất 26,5 µmol/L trong 48 giờ; 2 là 2–2,9 lần; 3 là từ 3 lần, tăng tới ít nhất 353,6 µmol/L, bắt đầu thay thế thận, hoặc tiêu chí nước tiểu tương ứng. Lấy giai đoạn nặng hơn giữa creatinine và nước tiểu.',source:'KDIGO Clinical Practice Guideline for Acute Kidney Injury, Kidney Int Suppl 2012; bản 2026 còn là dự thảo nên app chưa dùng',doi:''}},
   fena:{guide:null,ranges:{una:{phys:[0,300],apply:null,unit:'mmol/L'},sna:{phys:[80,200],apply:null,unit:'mmol/L'},ucr:{phys:[100,50000],apply:null,unit:'µmol/L'},scr:{phys:[10,3000],apply:null,unit:'µmol/L'}},
-    info:{use:'Hỗ trợ phân biệt giảm tưới máu thận với hoại tử ống thận trong AKI thiểu niệu khi bối cảnh chưa rõ.',limits:'Lợi tiểu, CKD, tắc nghẽn, viêm cầu thận, bệnh mạch thận và nhiễm khuẩn huyết đều có thể phá vỡ ngưỡng 1% và 2%; không dùng như xét nghiệm quyết định duy nhất.',how:'FENa phần trăm bằng natri niệu nhân creatinine máu, chia natri máu nhân creatinine niệu, rồi nhân 100, với từng cặp cùng đơn vị.',source:'Espinel CH, JAMA 1976',doi:''}},
+    info:{use:'Cho biết thận đang giữ natri mạnh, trung gian hay không giữ được natri trong AKI thiểu niệu. Đó là mô tả sinh lý, không phải chẩn đoán hoại tử ống thận.',limits:'Lợi tiểu, CKD, tắc nghẽn, viêm cầu thận, bệnh mạch thận và nhiễm khuẩn huyết đều có thể phá vỡ ngưỡng 1% và 2%; không dùng như xét nghiệm quyết định duy nhất.',how:'FENa phần trăm bằng natri niệu nhân creatinine máu, chia natri máu nhân creatinine niệu, rồi nhân 100, với từng cặp cùng đơn vị.',source:'Espinel CH, JAMA 1976',doi:''}},
   fwd:{guide:null,ranges:{na:{phys:[80,220],apply:null,unit:'mmol/L'},tg:{phys:[120,160],apply:null,unit:'mmol/L'},wt:{phys:[2,400],apply:null,unit:'kg'}},
-    info:{use:'Ước tính lượng nước tự do còn thiếu trong tăng natri máu để lập kế hoạch bù và theo dõi.',limits:'Không gồm mất nước đang tiếp diễn, natri trong dịch đang truyền hay thay đổi glucose; tốc độ hạ an toàn phụ thuộc tăng natri cấp hay mạn và cần đo natri lặp lại.',how:'Nước toàn phần ước tính bằng cân nặng nhân hệ số 0,45–0,6, rồi nhân với natri hiện tại chia natri mục tiêu trừ một.',source:'Adrogué HJ, Madias NE, N Engl J Med 2000',doi:''}},
-  kfre:{guide:null,ranges:{age:{phys:[0,120],apply:[18,120],unit:'tuổi'},egfr:{phys:[2,200],apply:[5,59],unit:'mL/min/1,73m²'},uacr:{phys:[0.1,1000],apply:null,unit:'mg/mmol'}},
-    info:{use:'Ước tính nguy cơ suy thận cần lọc máu hoặc ghép trong hai và năm năm ở CKD G3–G5, để hỗ trợ chuyển chuyên khoa và chuẩn bị thay thế thận.',limits:'Không thẩm định tốt cho G1–G2, AKI, ghép thận hay khi uACR bị thay bằng protein niệu chưa quy đổi; hiệu chuẩn ngoài Bắc Mỹ không đồng nghĩa đã hiệu chuẩn cho Việt Nam. Tử vong cạnh tranh đặc biệt quan trọng ở người rất cao tuổi.',how:'Mô hình bốn biến Tangri dùng tuổi, giới, eGFR và log tự nhiên uACR mg/g; app dùng sống còn nền ngoài Bắc Mỹ 0,9832 cho hai năm và 0,9365 cho năm năm.',source:'Tangri N và cs., JAMA 2011; hiệu chuẩn đa quốc gia JAMA 2016; KDIGO CKD 2024',doi:''}}
+    info:{use:'Ước tính lượng nước tự do còn thiếu trong tăng natri máu để lập kế hoạch bù và theo dõi.',limits:'Không gồm mất nước đang tiếp diễn, natri trong dịch đang truyền hay thay đổi glucose; App hỏi tăng natri cấp hay mạn/không rõ: mạn hoặc không rõ thì giữ trần hạ thận trọng, còn cấp trong 24–48 giờ thì không tự đưa một tốc độ duy nhất — tình huống đó cần giám sát chuyên khoa và đo natri lặp lại.',how:'Nước toàn phần ước tính bằng cân nặng nhân hệ số 0,45–0,6, rồi nhân với natri hiện tại chia natri mục tiêu trừ một.',source:'Adrogué HJ, Madias NE, N Engl J Med 2000',doi:''}},
+  kfre:{guide:'Tangri 2011/2016 · KDIGO 2024',ranges:{age:{phys:[0,120],apply:[18,120],unit:'tuổi'},egfr:{phys:[2,200],apply:[5,59],unit:'mL/min/1,73m²'},uacr:{phys:[0.1,1000],apply:null,unit:'mg/mmol'}},
+    info:{use:'Ước tính nguy cơ suy thận cần lọc máu hoặc ghép trong hai và năm năm ở CKD G3–G5, để hỗ trợ chuyển chuyên khoa và chuẩn bị thay thế thận.',limits:'Không thẩm định tốt cho G1–G2, AKI, ghép thận hay khi uACR bị thay bằng protein niệu chưa quy đổi; hiệu chuẩn ngoài Bắc Mỹ không đồng nghĩa đã hiệu chuẩn cho Việt Nam. Tử vong cạnh tranh đặc biệt quan trọng ở người rất cao tuổi. Mốc hành động KDIGO 2024: nguy cơ 5 năm 3–5% có thể dùng để chuyển thận học, 2 năm >10% cân nhắc chăm sóc đa ngành, 2 năm >40% giáo dục và chuẩn bị thay thế thận, đường mạch, ghép. Không mốc nào là lệnh lọc máu.',how:'Mô hình bốn biến Tangri dùng tuổi, giới, eGFR và log tự nhiên uACR mg/g; app dùng sống còn nền ngoài Bắc Mỹ 0,9832 cho hai năm và 0,9365 cho năm năm.',source:'Tangri N và cs., JAMA 2011; hiệu chuẩn đa quốc gia JAMA 2016; KDIGO CKD 2024',doi:''}}
 };
 
 const OLD_CALCULATORS = [
@@ -513,14 +476,15 @@ const OLD_CALCULATORS = [
       { k:'sbp', t:'num', vi:'Huyết áp tâm thu (HATT)', en:'Systolic BP', u:'mmHg' },
       { k:'tc', t:'num', vi:'Cholesterol toàn phần (Total-C)', en:'Total Cholesterol', ut:{si:'mmol/L',cv:'mg/dL',f:38.67} },
       { k:'hdl', t:'num', vi:'HDL-Cholesterol', en:'HDL-C (Auto-tính Non-HDL-C)', ut:{si:'mmol/L',cv:'mg/dL',f:38.67} },
-      { k:'reg', t:'select', vi:'Phân vùng nguy cơ dân số', en:'Population Risk Region', opts:[
+      { k:'ldl', t:'num', opt:true, vi:'LDL-C hiện tại (tùy chọn, để đối chiếu ngưỡng thuốc)', en:'LDL-C (optional)', ut:{si:'mmol/L',cv:'mg/dL',f:38.67} },
+      { k:'reg', t:'select', def:'high', vi:'Phân vùng nguy cơ dân số (mặc định Cao theo khuyến cáo lipid Việt Nam 2024)', en:'Population Risk Region', opts:[
         {v:'low',l:'Nguy cơ thấp (Low)'},{v:'moderate',l:'Nguy cơ trung bình (Moderate)'},
-        {v:'high',l:'Nguy cơ cao (High)'},{v:'very-high',l:'Nguy cơ rất cao (Very High)'}
+        {v:'high',l:'Nguy cơ cao (High) — mặc định Việt Nam 2024'},{v:'very-high',l:'Nguy cơ rất cao (Very High)'}
       ]}
     ],
     calc: (s) => {
       const age = +s.age, tc = +s.tc, hdl = +s.hdl, nhdl = tc - hdl;
-      const r = calcSCORE2Model(age, s.sex, s.smoke==='1', +s.sbp, tc, hdl, s.reg);
+      const r = calcSCORE2Model(age, s.sex, s.smoke==='1', +s.sbp, tc, hdl, s.reg || 'high');
       const isOP = age >= 70;
       let lv = 'low', bVi = 'Nguy cơ thấp–TB', bEn = 'Low-Moderate';
       if (age < 50) { if (r>=7.5){lv='very-high';bVi='Rất cao';bEn='Very High';} else if (r>=2.5){lv='high';bVi='Cao';bEn='High';} }
@@ -528,13 +492,24 @@ const OLD_CALCULATORS = [
       else { if (r>=15){lv='very-high';bVi='Rất cao';bEn='Very High';} else if (r>=7.5){lv='high';bVi='Cao';bEn='High';} }
       const esc25 = r<2?'Thấp (<2%)':r<10?'Trung bình (2–<10%)':r<20?'Cao (10–<20%)':'Rất cao (≥20%)';
       const ldl = r>=20?'< 1.4 mmol/L (<55 mg/dL) & giảm ≥50%':r>=10?'< 1.8 mmol/L (<70 mg/dL) & giảm ≥50%':r>=2?'< 2.6 mmol/L (<100 mg/dL)':'< 3.0 mmol/L (<116 mg/dL)';
-      const rec = lv==='very-high'?'Khuyến cáo điều trị yếu tố nguy cơ (Class I) — Statin cường độ cao & kiểm soát huyết áp.'
-        : lv==='high'?'Nên cân nhắc điều trị yếu tố nguy cơ (Class IIa) dựa trên lợi ích dài hạn và ý kiến người bệnh.'
-        : 'Tối ưu lối sống; thường chưa cần thuốc ngay nếu không có yếu tố tăng nặng.';
+      const rec = lv==='very-high'?'ESC khuyến cáo điều trị yếu tố nguy cơ ở mức này; thuốc cụ thể và cường độ do bác sĩ quyết định cùng người bệnh.'
+        : lv==='high'?'Nên cân nhắc điều trị yếu tố nguy cơ dựa trên lợi ích dài hạn, yếu tố tăng nặng và ý kiến người bệnh.'
+        : 'Tối ưu lối sống; thuốc chưa chắc đã cần nếu không có yếu tố tăng nặng hay tình trạng tự xếp nguy cơ.';
+      /* ESC/EAS 2025 tách mục tiêu LDL-C khỏi ngưỡng bắt đầu thuốc: ngưỡng
+         khuyến cáo thuốc là LDL-C ≥1,8 mmol/L ở nguy cơ rất cao và ≥2,6 ở
+         nguy cơ cao, dưới các mốc đó vẫn có thể cân nhắc. Mục tiêu thấp hơn
+         ngưỡng thuốc không có nghĩa mọi người chưa đạt mục tiêu đều phải
+         uống thuốc ngay. */
+      const cat25 = r>=20?'rất cao':r>=10?'cao':r>=2?'trung bình':'thấp';
+      const drug = r>=20 ? 'Ngưỡng khuyến cáo thuốc hạ lipid (ESC/EAS 2025): LDL-C ≥ 1,8 mmol/L; dưới mốc này vẫn có thể cân nhắc.'
+        : r>=10 ? 'Ngưỡng khuyến cáo thuốc hạ lipid (ESC/EAS 2025): LDL-C ≥ 2,6 mmol/L; dưới mốc này vẫn có thể cân nhắc.'
+        : 'ESC/EAS 2025 không đặt ngưỡng thuốc tự động cho dải này chỉ từ phần trăm; quyết định theo LDL-C, yếu tố tăng nặng và ưu tiên của người bệnh.';
+      const ldlNote = s.ldl != null ? ` LDL-C đã nhập ${(+s.ldl).toFixed(2)} mmol/L (${Math.round((+s.ldl)*38.67)} mg/dL), nguy cơ ${cat25} theo dải phần trăm.` : '';
+      const warnings = ['Trước khi tin phần trăm, kiểm tra tình trạng tự xếp nguy cơ cao/rất cao: bệnh thận mạn, tăng cholesterol gia đình, cholesterol toàn phần >8 hay LDL-C >4,9 mmol/L, huyết áp ≥180/110 mmHg, đái tháo đường kèm tổn thương cơ quan đích, hoặc đã có ASCVD. Có một trong các tình trạng đó thì không suy mục tiêu chỉ từ SCORE2.'];
       return {
         val: r.toFixed(1)+'%', unit: isOP?'SCORE2-OP (10 năm)':'SCORE2 (10 năm)', lv, bVi: `ESC 2021: ${bVi}`,
-        vi: rec, en: `10-year fatal & non-fatal CVD risk: ${r.toFixed(1)}% (${bEn}). Non-HDL-C: ${nhdl.toFixed(1)} mmol/L.`,
-        extra: `<strong>Non-HDL-C tự tính:</strong> ${nhdl.toFixed(2)} mmol/L (${Math.round(nhdl*38.67)} mg/dL)<br><strong>Phân tầng ESC/EAS 2025:</strong> ${esc25}<br><strong>Mục tiêu LDL-C theo dải phần trăm:</strong> ${ldl}. ESC/EAS còn xếp thẳng nguy cơ cao/rất cao khi có bệnh thận mạn, tăng cholesterol gia đình, cholesterol toàn phần trên 8 hay LDL-C trên 4,9 mmol/L, huyết áp từ 180/110, hoặc đái tháo đường kèm tổn thương cơ quan đích — những trường hợp đó không suy mục tiêu chỉ từ phần trăm. Bốn vùng hiệu chuẩn là của châu Âu; Việt Nam không có vùng chính thức.`,
+        vi: rec, warnings, en: `10-year fatal & non-fatal CVD risk: ${r.toFixed(1)}% (${bEn}). Non-HDL-C: ${nhdl.toFixed(1)} mmol/L.`,
+        extra: `<strong>Non-HDL-C tự tính:</strong> ${nhdl.toFixed(2)} mmol/L (${Math.round(nhdl*38.67)} mg/dL)<br><strong>Phân tầng ESC/EAS 2025:</strong> ${esc25}<br><strong>Mục tiêu LDL-C nếu điều trị:</strong> ${ldl}.<br><strong>Ngưỡng thuốc, tách khỏi mục tiêu:</strong> ${drug}${ldlNote}<br>Vùng Cao là mặc định theo khuyến cáo rối loạn lipid máu Việt Nam 2024 và đổi được ở ô vùng; bốn vùng hiệu chuẩn vẫn là của châu Âu, nên mặc định này không phải hiệu chuẩn cho Việt Nam.`,
         emr: `${isOP?'SCORE2-OP':'SCORE2'}: ${r.toFixed(1)}% (ESC 2021: ${bVi}; ESC/EAS 2025: ${esc25}).`
       };
     }
@@ -543,8 +518,8 @@ const OLD_CALCULATORS = [
     id: 'cha2ds2va', spec: 'cardio', short: 'CHA₂DS₂-VA (ESC 2024)',
     vi: 'CHA₂DS₂-VA — Nguy cơ đột quỵ Rung nhĩ',
     en: 'CHA₂DS₂-VA Score for Atrial Fibrillation',
-    sub: 'Cập nhật ESC 2024/2026: Bỏ tiêu chí giới tính nữ để đơn giản hóa chỉ định chống đông đường uống (OAC).',
-    guide: 'ESC 2024/2026 AF',
+    sub: 'ESC 2024: Bỏ tiêu chí giới tính nữ để đơn giản hóa chỉ định chống đông đường uống (OAC).',
+    guide: 'ESC 2024 AF',
     kw: 'cha2ds2va cha2ds2-vasc rung nhi af dot quy chong dong oac noac',
     inputs: [
       { k:'c', t:'chk', pts:'+1', vi:'C — Suy tim sung huyết hoặc LVEF ≤ 40%', en:'Congestive Heart Failure / LV dysfunction' },
@@ -554,7 +529,7 @@ const OLD_CALCULATORS = [
       { k:'s2', t:'chk', pts:'+2', vi:'S₂ — Tiền sử đột quỵ, TIA hoặc thuyên tắc mạch', en:'Prior Stroke / TIA / Thromboembolism' },
       { k:'v', t:'chk', pts:'+1', vi:'V — Bệnh mạch máu (NMCT cũ, PAD, mảng xơ vữa ĐMC)', en:'Vascular Disease' },
       { k:'a1', t:'chk', pts:'+1', vi:'A — Tuổi 65 – 74 tuổi (không cộng thêm nếu đã ≥ 75)', en:'Age 65–74 years' },
-      { k:'fem', t:'chk', pts:'0', vi:'[Tham khảo cũ] Giới tính Nữ (chỉ để đối chiếu CHA₂DS₂-VASc)', en:'Female sex (Removed in ESC 2024/2026)' }
+      { k:'fem', t:'chk', pts:'0', vi:'[Tham khảo cũ] Giới tính Nữ (chỉ để đối chiếu CHA₂DS₂-VASc)', en:'Female sex (removed in ESC 2024)' }
     ],
     calc: (s) => {
       const sc = (s.c?1:0)+(s.h?1:0)+(s.a2?2:(s.a1?1:0))+(s.d?1:0)+(s.s2?2:0)+(s.v?1:0);
@@ -575,7 +550,7 @@ const OLD_CALCULATORS = [
     vi: 'HAS-BLED — Nguy cơ chảy máu khi dùng chống đông',
     en: 'HAS-BLED Score for Major Bleeding Risk',
     sub: 'Đánh giá nguy cơ chảy máu nặng để kiểm soát yếu tố nguy cơ có thể điều chỉnh (≥3: nguy cơ cao).',
-    guide: 'ESC 2024/2026',
+    guide: 'Pisters 2010 · ESC 2024',
     kw: 'has-bled hasbled chay mau xuat huyet chong dong rung nhi',
     inputs: [
       { k:'h', t:'chk', pts:'+1', vi:'H — Tăng huyết áp không kiểm soát (HATT > 160 mmHg)', en:'Uncontrolled Hypertension' },
@@ -604,7 +579,7 @@ const OLD_CALCULATORS = [
     vi: 'HEART Score — Phân tầng nguy cơ Đau ngực cấp',
     en: 'HEART Score for Major Cardiac Events (MACE)',
     sub: 'Dự báo nguy cơ biến cố tim mạch lớn trong 6 tuần tại cấp cứu (đã hiệu đính chuẩn quốc tế).',
-    guide: 'AHA/ACC & ESC ACS',
+    guide: 'Six 2008 · ESC ACS 2023, ACC/AHA ACS 2025',
     kw: 'heart dau nguc cap chest pain mace troponin',
     inputs: [
       { k:'h', t:'radio', vi:'H — Bệnh sử (History)', en:'History', opts:[{v:'0',l:'0đ — Ít nghi ngờ'},{v:'1',l:'1đ — Nghi ngờ vừa'},{v:'2',l:'2đ — Rất nghi ngờ'}] },
@@ -619,7 +594,7 @@ const OLD_CALCULATORS = [
       const bVi = sc<=3?'Thấp (MACE ~1.7%)':sc<=6?'Trung bình (~16.6%)':'Cao (~50–65%)';
       return {
         val: sc, unit: '/ 10 điểm', lv, bVi,
-        vi: sc<=3?'Cân nhắc xuất viện sớm nếu Troponin lặp lại âm tính và lâm sàng ổn định.':sc<=6?'Nhập viện theo dõi, làm Troponin động học và test không xâm lấn.':'Nguy cơ MACE rất cao — điều trị tích cực & cân nhắc can thiệp xâm lấn sớm.',
+        vi: sc<=3?'Điểm thấp chỉ mở cửa cho quyết định xuất viện khi đủ mọi điều kiện đi kèm: troponin độ nhạy cao nối tiếp theo phác đồ cơ sở không tăng, ECG không thiếu máu tiến triển, hết đau và huyết động ổn định, không rối loạn nhịp hay suy tim, nguyên nhân nguy hiểm khác đã được xét, và có hẹn tái khám cùng hướng dẫn quay lại rõ ràng. Thiếu một điều kiện thì điểm thấp không đủ.':sc<=6?'Vùng trung bình: động học troponin độ nhạy cao và đánh giá thêm thường quyết định bước tiếp hơn là tính lại HEART.':'Nguy cơ MACE cao trong đoàn hệ thẩm định — xử trí theo đường hội chứng vành cấp của cơ sở, không chờ thang khác.',
         en: `HEART Score = ${sc}/10 (${lv.toUpperCase()} risk).`,
         emr: `HEART Score: ${sc}/10 điểm (${bVi}).`
       };
@@ -630,7 +605,7 @@ const OLD_CALCULATORS = [
     vi: 'TIMI Risk Score (UA/NSTEMI & STEMI)',
     en: 'TIMI Risk Score for Acute Coronary Syndrome',
     sub: 'Đánh giá nguy cơ tử vong, nhồi máu cơ tim tái phát hoặc tái tưới máu khẩn trong 14–30 ngày.',
-    guide: 'ACC/AHA & ESC',
+    guide: 'Antman/Morrow 2000 · ESC ACS 2023, ACC/AHA ACS 2025',
     kw: 'timi acs nstemi stemi nhoi mau co tim vanh cap',
     inputs: [
       { k:'m', t:'radio', row2:true, vi:'Thể bệnh', en:'ACS Type', opts:[{v:'nstemi',l:'UA / NSTEMI (0–7đ)'},{v:'stemi',l:'STEMI (0–14đ)'}] },
@@ -668,8 +643,8 @@ const OLD_CALCULATORS = [
     id: 'grace', spec: 'cardio', short: 'GRACE (bảng điểm gốc)',
     vi: 'GRACE — Bảng điểm gốc 2003 cho hội chứng vành cấp',
     en: 'Global Registry of Acute Coronary Events (0–372)',
-    sub: 'Tính theo bảng điểm chuẩn quốc tế để tiên lượng tử vong nội viện/6 tháng và chỉ định can thiệp sớm.',
-    guide: 'ESC ACS 2023/2026',
+    sub: 'Bảng điểm gốc cho tử vong nội viện. App không gắn phần trăm sáu tháng của mô hình khác vào nomogram này.',
+    guide: 'GRACE gốc 2003 · ESC ACS 2023, ACC/AHA ACS 2025',
     kw: 'grace acs nhoi mau co tim can thiep mach vanh',
     inputs: [
       { k:'age', t:'num', vi:'Tuổi', en:'Age', u:'tuổi' },
@@ -687,7 +662,7 @@ const OLD_CALCULATORS = [
       const bVi = pts<109?'Nguy cơ thấp (<109)':pts<=140?'Trung bình (109–140)':'Nguy cơ cao (>140)';
       return {
         val: pts, unit: 'điểm', lv, bVi,
-        vi: pts>140?'Tử vong nội viện >3% (6 tháng >8%). Khuyến cáo chiến lược can thiệp xâm lấn sớm trong 24 giờ ở NSTE-ACS.':pts>=109?'Tử vong nội viện 1–3% (6 tháng 3–8%). Theo dõi sát & cân nhắc chụp mạch vành nội viện.':'Nguy cơ tử vong nội viện thấp (<1%).',
+        vi: pts>140?'Trên 140 là một tiêu chí nguy cơ cao: ở NSTE-ACS, chiến lược xâm lấn sớm trong 24 giờ nên được cân nhắc theo ESC 2023, cùng với đau kháng trị, huyết động, ECG động và nguy cơ chảy máu. Đây không phải y lệnh chụp mạch tự động, và ở STEMI tái tưới máu không chờ GRACE.':pts>=109?'Dải giữa của nomogram nội viện gốc. Thời điểm xâm lấn còn phụ thuộc troponin động, ECG, triệu chứng và bệnh đồng mắc.':'Dải thấp của nomogram nội viện gốc; điểm thấp không hủy bỏ tiêu chí lâm sàng nguy cơ cao nếu có.',
         en: `GRACE (original) = ${pts} pts (${lv.toUpperCase()} risk).`,
         emr: `GRACE (bảng gốc): ${pts} điểm (${bVi}).`
       };
@@ -697,43 +672,43 @@ const OLD_CALCULATORS = [
     id: 'killip', spec: 'cardio', short: 'Phân độ Killip',
     vi: 'Phân độ Killip — Suy tim cấp trong NMCT',
     en: 'Killip Classification for Acute MI',
-    sub: 'Đánh giá mức độ suy tim sung huyết lúc nhập viện và tiên lượng tử vong 30 ngày.',
-    guide: 'ESC / AHA',
+    sub: 'Mô tả mức suy tim sung huyết lúc khám trong nhồi máu cơ tim cấp. App không in phần trăm tử vong cố định.',
+    guide: 'Killip 1967 · ESC ACS 2023, ACC/AHA ACS 2025',
     kw: 'killip nhoi mau co tim suy tim cap phu phoi soc tim',
     inputs: [
       { k:'c', t:'radio', vi:'Chọn mức độ lâm sàng', en:'Clinical Class', opts:[
-        {v:'I',l:'Độ I — Không có dấu hiệu suy tim sung huyết (<5%)'},
-        {v:'II',l:'Độ II — Ran ẩm <50% phổi, T3 hoặc TM cổ nổi (5–15%)'},
-        {v:'III',l:'Độ III — Phù phổi cấp / ran ẩm >50% phổi (>30%)'},
-        {v:'IV',l:'Độ IV — Sốc tim (HATT <90 + giảm tưới máu) (>50%)'}
+        {v:'I',l:'Độ I — Không có dấu hiệu suy tim sung huyết'},
+        {v:'II',l:'Độ II — Ran ẩm khu trú, T3 hoặc TM cổ nổi'},
+        {v:'III',l:'Độ III — Phù phổi cấp'},
+        {v:'IV',l:'Độ IV — Sốc tim (tụt áp kèm giảm tưới máu)'}
       ]}
     ],
     calc: (s) => {
-      const m = { I:{lv:'low',p:'<5%',v:'Không suy tim lâm sàng.'}, II:{lv:'moderate',p:'5–15%',v:'Suy tim nhẹ–vừa. Cần lợi tiểu & theo dõi sát.'}, III:{lv:'high',p:'>30%',v:'Phù phổi cấp huyết động. Oxy/NIV, giãn mạch, lợi tiểu, tái tưới máu khẩn.'}, IV:{lv:'very-high',p:'>50%',v:'Sốc tim. Vận mạch, cân nhắc hỗ trợ tuần hoàn cơ học (MCS) & PCI cấp cứu.'} }[s.c];
-      return { val:'Killip '+s.c, unit:'Tử vong 30d: '+m.p, lv:m.lv, bVi:'Tử vong: '+m.p, vi:m.v, en:`Killip Class ${s.c} (30-day mortality ${m.p}).`, emr:`Killip độ ${s.c} (Tử vong 30 ngày ${m.p}).` };
+      const m = { I:{lv:'low',v:'Chưa thấy suy tim sung huyết trên lâm sàng — điều đó không có nghĩa tim bình thường.'}, II:{lv:'moderate',v:'Sung huyết nhẹ–vừa: ran khu trú, T3 hoặc tĩnh mạch cổ nổi.'}, III:{lv:'high',v:'Phù phổi cấp. Xử trí hô hấp và nguyên nhân song song với đường tái tưới máu.'}, IV:{lv:'very-high',v:'Sốc tim: tụt áp kèm giảm tưới máu mô, không chỉ huyết áp hơi thấp. Từ đây SCAI là thang theo dõi quỹ đạo.'} }[s.c];
+      return { val:'Killip '+s.c, unit:'', lv:m.lv, bVi:'Độ '+s.c+' (lâm sàng)', vi:m.v+' Gradient tiên lượng của Killip vẫn thật, nhưng phần trăm tử vong thay đổi mạnh theo thời đại tái tưới máu nên app không in một con số cố định cho từng người.', en:`Killip Class ${s.c}.`, emr:`Killip độ ${s.c}.` };
     }
   },
   {
-    id: 'scai', spec: 'cardio', short: 'SCAI Shock (2022)',
-    vi: 'Phân loại Sốc tim SCAI (2022)',
+    id: 'scai', spec: 'cardio', short: 'SCAI Shock (2026)',
+    vi: 'Phân loại Sốc tim SCAI (2026)',
     en: 'SCAI Cardiogenic Shock Classification',
-    sub: 'Phân giai đoạn sốc tim từ A (Nguy cơ) đến E (Nguy kịch) theo Hội Can thiệp Tim mạch Hoa Kỳ.',
-    guide: 'SCAI 2022/2026',
+    sub: 'Giai đoạn A–E theo giảm tưới máu và quỹ đạo diễn tiến, không theo tên thuốc đang dùng.',
+    guide: 'SCAI 2026',
     kw: 'scai soc tim cardiogenic shock huyet dong',
     inputs: [
       { k:'st', t:'radio', vi:'Giai đoạn Sốc tim', en:'Shock Stage', opts:[
         {v:'A',l:'A (At Risk — Nguy cơ): Huyết động ổn định, không giảm tưới máu'},
         {v:'B',l:'B (Beginning — Bắt đầu): Tụt áp/nhịp nhanh nhưng CHƯA giảm tưới máu'},
-        {v:'C',l:'C (Classic — Kinh điển): Có giảm tưới máu mô cần vận mạch/cơ học'},
-        {v:'D',l:'D (Deteriorating — Nặng): Xấu đi dù đã điều trị ban đầu'},
+        {v:'C',l:'C (Classic — Kinh điển): Có giảm tưới máu mô (không định nghĩa bằng thuốc đang dùng)'},
+        {v:'D',l:'D (Deteriorating — Xấu đi): Quỹ đạo xấu đi hoặc không cải thiện dù đã điều trị ban đầu'},
         {v:'E',l:'E (Extremis — Nguy kịch): Sốc dai dẳng, chuẩn bị ngừng tuần hoàn / ECMO'}
       ]},
-      { k:'arr', t:'chk', pts:'(A)', vi:'Yếu tố hiệu chỉnh (A): Có ngừng tuần hoàn (Cardiac Arrest)', en:'Modifier (A): Cardiac arrest' }
+      { k:'arr', t:'chk', pts:'(A)', vi:'Ký hiệu (A): Có ngừng tuần hoàn VÀ khả năng hồi phục thần kinh chưa chắc chắn', en:'Modifier (A): Cardiac arrest' }
     ],
     calc: (s) => {
       const lv = {A:'low',B:'moderate',C:'high',D:'very-high',E:'very-high'}[s.st];
       const lbl = s.st + (s.arr?' (A)':'');
-      return { val:'SCAI '+lbl, unit:'', lv, bVi:'Giai đoạn '+lbl, vi:s.st==='A'?'Theo dõi sát huyết động.':s.st==='B'?'Tiền sốc — can thiệp sớm trước khi giảm tưới máu tạng.':'Sốc tim thực sự — hội chẩn Shock Team, vận mạch & cân nhắc MCS (IABP/Impella/VA-ECMO).', en:`SCAI Cardiogenic Shock Stage ${lbl}.`, emr:`Sốc tim SCAI giai đoạn ${lbl}.` };
+      return { val:'SCAI '+lbl, unit:'', lv, bVi:'Giai đoạn '+lbl, vi:(s.st==='A'?'Có nguy cơ nhưng huyết động và tưới máu còn giữ được; chấm lại khi tình trạng đổi.':s.st==='B'?'Huyết động bắt đầu bất ổn nhưng chưa có bằng chứng giảm tưới máu mô — ranh giới B sang C là tưới máu, không phải một con số huyết áp.':'Đã có giảm tưới máu mô; giai đoạn chứa cả quỹ đạo, nên chấm lại sau mỗi thay đổi điều trị quan trọng.')+' App chưa tiếp cận bảng chi tiết SCAI 2026, vì vậy không tự thêm ngưỡng lactate cứng; hãy đối chiếu bảng của cơ sở.', en:`SCAI Cardiogenic Shock Stage ${lbl}.`, emr:`Sốc tim SCAI giai đoạn ${lbl}.` };
     }
   },
   {
@@ -741,7 +716,7 @@ const OLD_CALCULATORS = [
     vi: 'Phân độ Suy tim theo NYHA',
     en: 'NYHA Functional Classification',
     sub: 'Đánh giá mức độ hạn chế thể lực do triệu chứng suy tim.',
-    guide: 'ESC / AHA HF',
+    guide: 'NYHA · ESC suy tim 2026',
     kw: 'nyha suy tim heart failure kho tho gang suc',
     inputs: [
       { k:'c', t:'radio', vi:'Mức độ triệu chứng cơ năng', en:'Functional Class', opts:[
@@ -753,15 +728,15 @@ const OLD_CALCULATORS = [
     ],
     calc: (s) => {
       const lv = {I:'low',II:'moderate',III:'high',IV:'very-high'}[s.c];
-      return { val:'NYHA '+s.c, unit:'', lv, bVi:'Suy tim độ '+s.c, vi:`Suy tim chức năng NYHA độ ${s.c}. Tối ưu phác đồ tứ trụ GDMT theo phân suất tống máu.`, en:`NYHA Functional Class ${s.c}.`, emr:`Phân độ suy tim: NYHA ${s.c}.` };
+      return { val:'NYHA '+s.c, unit:'', lv, bVi:'Cơ năng độ '+s.c, vi:`Cơ năng NYHA độ ${s.c}. ESC suy tim 2026 mở rộng HFrEF cho LVEF <50% và bỏ nhóm HFmrEF; NYHA không quyết định kiểu hình ấy, nó theo dõi người bệnh sống ra sao với triệu chứng.`, en:`NYHA Functional Class ${s.c}.`, emr:`Phân độ suy tim: NYHA ${s.c}.` };
     }
   },
   {
     id: 'framingham', spec: 'cardio', short: 'Tiêu chuẩn Framingham',
-    vi: 'Tiêu chuẩn Framingham — Chẩn đoán Suy tim',
+    vi: 'Tiêu chuẩn Framingham — Hội chứng suy tim sung huyết',
     en: 'Framingham Criteria for Heart Failure',
-    sub: 'Chẩn đoán xác định khi có ≥ 2 tiêu chuẩn chính HOẶC 1 chính + ≥ 2 phụ.',
-    guide: 'Framingham Criteria',
+    sub: 'Đạt tiêu chuẩn khi có ≥2 chính, hoặc 1 chính + ≥2 phụ không giải thích tốt hơn bởi bệnh khác. Đạt tiêu chuẩn không phải đã chẩn đoán.',
+    guide: 'Framingham 1971 · ESC suy tim 2026',
     kw: 'framingham suy tim chan doan heart failure',
     inputs: [
       { k:'m1', t:'chk', pts:'Chính', vi:'Khó thở kịch phát về đêm (PND)', en:'Major: Paroxysmal nocturnal dyspnea' },
@@ -785,7 +760,7 @@ const OLD_CALCULATORS = [
       const mj = ['m1','m2','m3','m4','m5','m6','m7','m8','m9'].reduce((a,k)=>a+(s[k]?1:0),0);
       const mn = ['n1','n2','n3','n4','n5','n6','n7'].reduce((a,k)=>a+(s[k]?1:0),0);
       const ok = mj>=2 || (mj>=1 && mn>=2);
-      return { val:`${mj}C + ${mn}P`, unit:'', lv:ok?'high':'low', bVi:ok?'Đạt tiêu chuẩn Suy tim':'Chưa đủ tiêu chuẩn', vi:ok?'Đủ tiêu chuẩn Framingham chẩn đoán Suy tim. Làm thêm NT-proBNP và siêu âm tim.':'Chưa đủ tiêu chuẩn (cần ≥2 chính hoặc 1 chính + ≥2 phụ).', en:ok?'Meets Framingham HF Criteria.':'Criteria not met.', emr:`Framingham: ${mj} chính, ${mn} phụ (${ok?'Đạt tiêu chuẩn suy tim':'Chưa đủ'}).` };
+      return { val:`${mj}C + ${mn}P`, unit:'', lv:ok?'high':'low', bVi:ok?'Đạt tiêu chuẩn Framingham':'Chưa đạt tiêu chuẩn', vi:ok?'Đạt tiêu chuẩn Framingham — đó là mô tả hội chứng, chưa phải chẩn đoán suy tim. Chẩn đoán hiện nay cần peptide lợi niệu và siêu âm tim để xác định kiểu hình (ESC 2026: LVEF <50% thuộc HFrEF mở rộng, không còn HFmrEF) cùng nguyên nhân.':'Chưa đạt tiêu chuẩn (cần ≥2 chính hoặc 1 chính + ≥2 phụ). Suy tim vẫn có thể có mặt, nhất là đã lợi tiểu hoặc kiểu hình bảo tồn.', en:ok?'Meets Framingham HF Criteria.':'Criteria not met.', emr:`Framingham: ${mj} chính, ${mn} phụ (${ok?'đạt tiêu chuẩn, chưa phải chẩn đoán':'chưa đạt tiêu chuẩn'}).` };
     }
   },
   {
@@ -793,7 +768,7 @@ const OLD_CALCULATORS = [
     vi: 'Phân độ EHRA — Triệu chứng Rung nhĩ',
     en: 'Modified EHRA Symptom Classification',
     sub: 'Đánh giá mức độ ảnh hưởng của rung nhĩ lên sinh hoạt hàng ngày.',
-    guide: 'ESC 2024/2026 AF',
+    guide: 'ESC 2024 AF',
     kw: 'ehra rhra rung nhi af trieu chung',
     inputs: [
       { k:'c', t:'radio', vi:'Mức độ triệu chứng', en:'mEHRA Class', opts:[
@@ -813,7 +788,7 @@ const OLD_CALCULATORS = [
     id: 'padua', spec: 'cardio', short: 'Padua Score (VTE)',
     vi: 'Padua — Nguy cơ Thuyên tắc huyết khối tĩnh mạch',
     en: 'Padua Prediction Score for VTE',
-    sub: 'Đánh giá nguy cơ VTE ở bệnh nhân nội khoa nhập viện (≥4: chỉ định dự phòng huyết khối).',
+    sub: 'Nguy cơ VTE ở người bệnh nội khoa nhập viện. Từ 4 điểm là nguy cơ cao trong nghiên cứu gốc, không phải y lệnh dự phòng.',
     guide: 'ACCP / ESC VTE',
     kw: 'padua vte huyet khoi tinh mach du phong chong dong noi khoa',
     inputs: [
@@ -832,7 +807,7 @@ const OLD_CALCULATORS = [
     calc: (s) => {
       const sc = (s.c?3:0)+(s.v?3:0)+(s.m?3:0)+(s.t?3:0)+(s.s?2:0)+(s.a?1:0)+(s.hf?1:0)+(s.mi?1:0)+(s.inf?1:0)+(s.ob?1:0)+(s.hm?1:0);
       const hi = sc >= 4;
-      return { val:sc, unit:'điểm', lv:hi?'high':'low', bVi:hi?'Nguy cơ VTE cao (≥4)':'Nguy cơ thấp (<4)', vi:hi?'Chỉ định dự phòng VTE (dùng thuốc nếu IMPROVE <7, hoặc dự phòng cơ học nếu nguy cơ chảy máu cao).':'Nguy cơ VTE thấp — khuyến khích vận động sớm.', en:hi?'High VTE risk (≥4). Prophylaxis indicated.':'Low VTE risk (<4).', emr:`Padua Score: ${sc} điểm (${hi?'Nguy cơ VTE cao':'Nguy cơ thấp'}).` };
+      return { val:sc, unit:'điểm', lv:hi?'high':'low', bVi:hi?'Nguy cơ VTE cao (≥4)':'Nguy cơ thấp (<4)', vi:hi?'Nguy cơ VTE cao: đặt cạnh nguy cơ chảy máu (IMPROVE), tiểu cầu, thủ thuật sắp tới và vận động dự kiến rồi bác sĩ mới chọn thuốc, cơ học hay theo dõi. Điểm này không tự ra y lệnh.':'Nguy cơ VTE thấp hơn trong nghiên cứu gốc; vẫn chấm lại khi vận động hay bệnh cảnh thay đổi.', en:hi?'High VTE risk (≥4). Prophylaxis indicated.':'Low VTE risk (<4).', emr:`Padua Score: ${sc} điểm (${hi?'Nguy cơ VTE cao':'Nguy cơ thấp'}).` };
     }
   },
   {
@@ -860,15 +835,15 @@ const OLD_CALCULATORS = [
     calc: (s) => {
       const sc = (s.ulc?4.5:0)+(s.bld?4:0)+(s.plt?4:0)+(s.a85?3.5:(s.a40?1.5:0))+(s.liv?2.5:0)+(s.g30?2.5:(s.g59?1:0))+(s.icu?2.5:0)+(s.cvc?2:0)+(s.rhm?2:0)+(s.can?2:0)+(s.mal?1:0);
       const hi = sc >= 7;
-      return { val:sc.toFixed(1).replace(/\.0$/,''), unit:'điểm', lv:hi?'very-high':'low', bVi:hi?'Nguy cơ chảy máu cao (≥7)':'Nguy cơ thấp (<7)', vi:hi?'Nguy cơ chảy máu nặng cao — ưu tiên dự phòng VTE cơ học thay vì thuốc chống đông.':'Nguy cơ chảy máu thấp — an toàn cân nhắc chống đông dự phòng nếu Padua ≥ 4.', en:hi?'High bleeding risk (≥7).':'Low bleeding risk (<7).', emr:`IMPROVE Bleeding: ${sc} điểm (${hi?'Nguy cơ chảy máu cao':'Nguy cơ thấp'}).` };
+      return { val:sc.toFixed(1).replace(/\.0$/,''), unit:'điểm', lv:hi?'very-high':'low', bVi:hi?'Nguy cơ chảy máu cao (≥7)':'Dưới 7 — chưa phải an toàn', vi:hi?'Nguy cơ chảy máu cao: dự phòng bằng thuốc cần cân nhắc rất kỹ, nhưng điểm này cũng không phải chống chỉ định tuyệt đối — tổn thương đang chảy máu, tiểu cầu và thủ thuật sắp tới mới quyết định.':'Dưới 7 không có nghĩa an toàn. Thang không nhìn thấy mọi tổn thương chảy máu, thuốc đi kèm hay thủ thuật sắp tới; hãy kiểm tra các thứ đó trước khi quyết định dự phòng.', en:hi?'High bleeding risk (≥7).':'Low bleeding risk (<7).', emr:`IMPROVE Bleeding: ${sc} điểm (${hi?'Nguy cơ chảy máu cao':'Nguy cơ thấp'}).` };
     }
   },
   {
     id: 'wells', spec: 'cardio', short: 'Wells Criteria (DVT & PE)',
     vi: 'Tiêu chuẩn Wells — DVT & Thuyên tắc phổi (PE)',
     en: "Wells' Criteria for DVT & Pulmonary Embolism",
-    sub: 'Đánh giá xác suất lâm sàng trước xét nghiệm để chỉ định D-dimer, siêu âm hay CTPA.',
-    guide: 'ESC PE/DVT',
+    sub: 'Xác suất lâm sàng trước xét nghiệm, hiện cả mô hình hai mức lẫn ba mức. Chọn phác đồ D-dimer hay hình ảnh theo quy trình cơ sở.',
+    guide: 'Wells gốc · ESC PE, AHA/ACC PE 2026',
     kw: 'wells dvt pe huyet khoi tinh mach sau thuyen tac phoi d-dimer',
     inputs: [
       { k:'m', t:'radio', row2:true, vi:'Chọn hội chứng', en:'Select Condition', opts:[{v:'pe',l:'Thuyên tắc phổi (PE)'},{v:'dvt',l:'Huyết khối TM sâu (DVT)'}] },
@@ -894,11 +869,19 @@ const OLD_CALCULATORS = [
       if (s.m === 'pe') {
         const sc = (s.p1?3:0)+(s.p2?3:0)+(s.p3?1.5:0)+(s.p4?1.5:0)+(s.p5?1.5:0)+(s.p6?1:0)+(s.p7?1:0);
         const hi = sc > 4;
-        return { val:sc.toFixed(1).replace(/\.0$/,''), unit:'điểm (PE)', lv:hi?'high':'low', bVi:hi?'Nhiều khả năng PE (>4)':'Ít khả năng PE (≤4)', vi:hi?'Chỉ định chụp CT động mạch phổi (CTPA) ngay.':'Làm xét nghiệm D-dimer (hiệu chỉnh theo tuổi) để loại trừ PE.', en:hi?'PE Likely (>4) — Order CTPA.':'PE Unlikely (≤4) — Order D-dimer.', emr:`Wells PE: ${sc} điểm (${hi?'Nhiều khả năng PE':'Ít khả năng PE'}).` };
+        const three = sc < 2 ? 'thấp (<2)' : sc <= 6 ? 'trung bình (2–6)' : 'cao (>6)';
+        return { val:sc.toFixed(1).replace(/\.0$/,''), unit:'điểm (PE)', lv:sc>6?'very-high':hi?'high':sc>=2?'moderate':'low',
+          bVi:`Hai mức: ${hi?'nhiều khả năng (>4)':'ít khả năng (≤4)'} · Ba mức: ${three}`,
+          vi:`Cùng một điểm, hai cách đọc: mô hình hai mức cắt tại 4, mô hình ba mức đặt người này ở nhóm ${three}. Phác đồ của cơ sở quyết định mô hình nào đi với D-dimer ngưỡng cố định, D-dimer hiệu chỉnh tuổi, YEARS hay hình ảnh thẳng — app không trộn các phác đồ đó vô điều kiện, vì mỗi phác đồ được thẩm định như một gói. Mất ổn định huyết động thì hồi sức và hình ảnh khẩn, không chờ điểm.`,
+          en:`Wells PE ${sc}: two-tier ${hi?'likely':'unlikely'}, three-tier ${three}.`, emr:`Wells PE: ${sc} điểm (hai mức ${hi?'>4':'≤4'}; ba mức ${three}).` };
       } else {
         const sc = (s.d1?1:0)+(s.d2?1:0)+(s.d2b?1:0)+(s.d3?1:0)+(s.d4?1:0)+(s.d5?1:0)+(s.d6?1:0)+(s.d7?1:0)+(s.d8?1:0)-(s.d9?2:0);
         const hi = sc >= 2;
-        return { val:sc, unit:'điểm (DVT)', lv:hi?'high':'low', bVi:hi?'Nhiều khả năng DVT (≥2)':'Ít khả năng DVT (<2)', vi:hi?'Chỉ định siêu âm Doppler tĩnh mạch chi dưới.':'Làm xét nghiệm D-dimer để loại trừ DVT.', en:hi?'DVT Likely (≥2) — Order Ultrasound.':'DVT Unlikely (<2) — Order D-dimer.', emr:`Wells DVT: ${sc} điểm (${hi?'Nhiều khả năng DVT':'Ít khả năng DVT'}).` };
+        const three = sc <= 0 ? 'thấp (≤0)' : sc <= 2 ? 'trung bình (1–2)' : 'cao (≥3)';
+        return { val:sc, unit:'điểm (DVT)', lv:sc>=3?'very-high':hi?'high':sc>=1?'moderate':'low',
+          bVi:`Hai mức: ${hi?'nhiều khả năng (≥2)':'ít khả năng (<2)'} · Ba mức: ${three}`,
+          vi:`Mô hình hai mức cắt tại 2, ba mức đặt người này ở nhóm ${three} — chú ý điểm 2 là nhiều khả năng ở mô hình hai mức nhưng vẫn trung bình ở ba mức. D-dimer hay siêu âm thẳng tùy phác đồ cơ sở đã chọn trọn gói; app không trộn Wells với ngưỡng D-dimer của phác đồ khác.`,
+          en:`Wells DVT ${sc}: two-tier ${hi?'likely':'unlikely'}, three-tier ${three}.`, emr:`Wells DVT: ${sc} điểm (hai mức ${hi?'≥2':'<2'}; ba mức ${three}).` };
       }
     }
   },
@@ -906,8 +889,8 @@ const OLD_CALCULATORS = [
     id: 'spesi', spec: 'cardio', short: 'sPESI (Thuyên tắc phổi)',
     vi: 'sPESI — Tiên lượng độ nặng Thuyên tắc phổi cấp',
     en: 'Simplified Pulmonary Embolism Severity Index',
-    sub: 'Phân tầng nguy cơ tử vong 30 ngày ở bệnh nhân PE cấp (0đ: thấp; ≥1đ: cao).',
-    guide: 'ESC PE',
+    sub: 'Điểm độ nặng sau khi PE đã xác nhận: 0 là thấp, từ 1 là tăng/không thấp. Nguy cơ cao cần mất ổn định huyết động.',
+    guide: 'Jiménez 2010 · ESC PE, AHA/ACC PE 2026',
     kw: 'spesi pesi thuyen tac phoi pe tien luong',
     inputs: [
       { k:'a', t:'chk', pts:'+1', vi:'Tuổi > 80', en:'Age > 80 years' },
@@ -920,7 +903,7 @@ const OLD_CALCULATORS = [
     calc: (s) => {
       const sc = ['a','c','cp','hr','sbp','spo2'].reduce((acc,k)=>acc+(s[k]?1:0),0);
       const hi = sc >= 1;
-      return { val:sc, unit:'/ 6 điểm', lv:hi?'high':'low', bVi:hi?'Nguy cơ cao (~10.9%)':'Nguy cơ thấp (~1.0%)', vi:hi?'Nhập viện theo dõi, đánh giá rối loạn chức năng thất phải (siêu âm tim/CT) và Troponin.':'Nguy cơ tử vong 30 ngày thấp (~1.0%). Cân nhắc xuất viện sớm nếu thất phải bình thường.', en:`sPESI = ${sc}/6 (${hi?'High risk':'Low risk'}).`, emr:`sPESI: ${sc}/6 điểm (${hi?'Nguy cơ cao':'Nguy cơ thấp'}).` };
+      return { val:sc, unit:'/ 6 điểm', lv:hi?'high':'low', bVi:hi?'Điểm độ nặng tăng — không thấp (≥1)':'Điểm độ nặng thấp (0)', vi:(hi?'Từ 1 điểm không phải thuyên tắc phổi nguy cơ cao: nhóm nguy cơ cao đòi mất ổn định huyết động (sốc, tụt áp dai dẳng hay ngừng tuần hoàn). Nếu huyết động ổn định, hình ảnh thất phải và troponin mới tách trung bình-cao khỏi trung bình-thấp.':'Không mục nào dương tính là điểm độ nặng thấp, nhưng quyết định nơi điều trị còn cần huyết động, oxy, đau, bệnh đồng mắc và điều kiện theo dõi — điểm 0 chưa phải giấy xuất viện.')+' AHA/ACC PE 2026 xếp thuyên tắc phổi theo hạng A–E; app chưa tiếp cận chi tiết từng hạng trong văn bản gốc nên không tự gán hạng.', en:`sPESI = ${sc}/6 (${hi?'elevated severity score':'low severity score'}).`, emr:`sPESI: ${sc}/6 điểm (${hi?'độ nặng tăng/không thấp':'thấp'}).` };
     }
   },
   {
@@ -928,7 +911,7 @@ const OLD_CALCULATORS = [
     vi: 'H₂FPEF — Sàng lọc Suy tim phân suất tống máu bảo tồn',
     en: 'H₂FPEF Score for HFpEF Probability',
     sub: 'Ước tính xác suất mắc HFpEF ở bệnh nhân khó thở chưa rõ nguyên nhân có LVEF ≥ 50%.',
-    guide: 'AHA/ACC & ESC HF',
+    guide: 'Reddy 2018 · ESC suy tim 2026',
     kw: 'h2fpef hfpef suy tim bao ton kho tho',
     inputs: [
       { k:'h1', t:'chk', pts:'+2', vi:'Heavy — Béo phì (BMI > 30 kg/m²)', en:'BMI > 30 kg/m²' },
@@ -940,9 +923,12 @@ const OLD_CALCULATORS = [
     ],
     calc: (s) => {
       const sc = (s.h1?2:0)+(s.h2?1:0)+(s.f?3:0)+(s.p?1:0)+(s.e?1:0)+(s.fp?1:0);
-      const prob = ['~14%','~25%','~40%','~56%','~72%','~84%','~91%','~95%','~98%','~99%'][sc];
+      /* Giữ dải xác suất, bỏ phần trăm từng điểm: đoàn hệ chuyển tuyến của
+         Reddy không phải phòng khám của bạn, và app chưa đối chiếu lại
+         được bảng phần trăm từng điểm trong văn bản gốc. */
       const lv = sc<=1?'low':sc<=5?'moderate':'high';
-      return { val:sc, unit:`/ 9đ (Xác suất ${prob})`, lv, bVi:sc>=6?'Xác suất cao (HFpEF)':sc>=2?'Xác suất trung bình':'Xác suất thấp', vi:sc>=6?'Xác suất HFpEF cao theo đoàn hệ công bố; vẫn đối chiếu siêu âm, peptide lợi niệu và nguyên nhân khó thở khác.':sc>=2?'Xác suất trung bình — cân nhắc siêu âm tim gắng sức hoặc thông tim phải.':'Ít khả năng HFpEF — tìm nguyên nhân khó thở ngoài tim.', en:`H₂FPEF = ${sc}/9 (Probability ${prob}).`, emr:`H2FPEF: ${sc}/9 điểm (Xác suất HFpEF ${prob}).` };
+      const band = sc>=6?'Dải xác suất cao':sc>=2?'Dải trung gian (2–5)':'Dải xác suất thấp (0–1)';
+      return { val:sc, unit:'/ 9 điểm', lv, bVi:band, vi:(sc>=6?'HFpEF nhiều khả năng trong đoàn hệ công bố; vẫn đối chiếu siêu âm, peptide lợi niệu và nguyên nhân khó thở khác.':sc>=2?'Vùng chưa kết luận được — đây là chỗ siêu âm gắng sức hoặc huyết động xâm lấn, khi thích hợp, mới đổi được quyết định.':'HFpEF ít khả năng hơn, nhưng không bị loại trừ; tìm nguyên nhân khó thở khác trước.')+' Thang chỉ thuộc nhánh LVEF ≥50%: ESC suy tim 2026 đã mở rộng HFrEF cho LVEF <50% và bỏ HFmrEF.', en:`H2FPEF = ${sc}/9 (${band}).`, emr:`H2FPEF: ${sc}/9 điểm (${band}).` };
     }
   },
   {
@@ -955,57 +941,86 @@ const OLD_CALCULATORS = [
     inputs: [
       { k:'qt', t:'num', vi:'Khoảng QT đo được', en:'Measured QT Interval', u:'ms' },
       { k:'hr', t:'num', vi:'Nhịp tim (HR)', en:'Heart Rate', u:'lần/phút' },
-      { k:'sex', t:'radio', row2:true, vi:'Giới tính', en:'Sex', opts:[{v:'male',l:'Nam (>450ms)'},{v:'female',l:'Nữ (>460ms)'}] }
+      { k:'sex', t:'radio', row2:true, vi:'Giới tính', en:'Sex', opts:[{v:'male',l:'Nam (kéo dài ≥450 ms)'},{v:'female',l:'Nữ (kéo dài ≥460 ms)'}] }
     ],
     calc: (s) => {
       const qt = +s.qt, hr = +s.hr, rr = 60/hr;
       const baz = Math.round(qt/Math.sqrt(rr)), fri = Math.round(qt/Math.cbrt(rr));
       const pref = (hr<60||hr>100)?fri:baz, lim = s.sex==='male'?450:460;
-      const lv = pref>=500?'very-high':pref>lim?'high':'low';
-      const bVi = pref>=500?'Kéo dài nặng (≥500ms)':pref>lim?'QTc kéo dài':'Bình thường';
-      return { val:pref+' ms', unit:(hr<60||hr>100)?'Fridericia (nhịp cực trị)':'Bazett', lv, bVi, vi:(pref>=500?'QTc ≥ 500 ms là mốc nguy cơ cao xoắn đỉnh: rà soát thuốc kéo dài QT, kiểm tra và bù K⁺/Mg²⁺, theo dõi điện tâm đồ. ':'')+`Số lớn là ${(hr<60||hr>100)?'Fridericia, vì nhịp dưới 60 hoặc trên 100 làm Bazett lệch nhiều':'Bazett, công thức gắn với ngưỡng 450/460 ms quen dùng'}. QRS rộng, rung nhĩ hay sóng U dính sóng T đều làm phép hiệu chỉnh kém tin cậy.`, en:`Fridericia: ${fri} ms | Bazett: ${baz} ms.`, extra:`<strong>Bazett:</strong> ${baz} ms &nbsp;|&nbsp; <strong>Fridericia:</strong> ${fri} ms &nbsp;|&nbsp; <strong>RR:</strong> ${rr.toFixed(2)} s`, emr:`QTc Fridericia: ${fri} ms, Bazett: ${baz} ms (${bVi}).` };
+      const p99 = s.sex==='male'?470:480;
+      const formula = (hr<60||hr>100)?'Fridericia':'Bazett';
+      const lv = pref>=500?'very-high':pref>=lim?'high':'low';
+      const bVi = pref>=500?`Cảnh báo mạnh (≥500 ms, ${formula})`:pref>=p99?`Kéo dài rõ (≥${p99} ms ~ bách phân vị 99, ${formula})`:pref>=lim?`QTc kéo dài (≥${lim} ms, ${formula})`:`Chưa kéo dài (${formula})`;
+      return { val:pref+' ms', unit:(hr<60||hr>100)?'Fridericia (nhịp cực trị)':'Bazett', lv, bVi, vi:(pref>=500?'QTc ≥ 500 ms là mốc nguy cơ cao xoắn đỉnh: rà soát thuốc kéo dài QT, kiểm tra và bù K⁺/Mg²⁺, theo dõi điện tâm đồ. ':'')+`Số lớn là ${(hr<60||hr>100)?'Fridericia, vì nhịp dưới 60 hoặc trên 100 làm Bazett lệch nhiều':'Bazett'}. Mốc đọc: kéo dài từ ${lim} ms, khoảng ${p99} ms là bách phân vị 99, từ 500 ms là cảnh báo mạnh bất kể giới. Hai công thức có thể nằm hai phía của một mốc; nhãn của app đi theo ${formula} và cả hai số đều hiện ở dưới. QRS rộng, rung nhĩ hay sóng U dính sóng T đều làm phép hiệu chỉnh kém tin cậy.`, en:`Fridericia: ${fri} ms | Bazett: ${baz} ms.`, extra:`<strong>Bazett:</strong> ${baz} ms &nbsp;|&nbsp; <strong>Fridericia:</strong> ${fri} ms &nbsp;|&nbsp; <strong>RR:</strong> ${rr.toFixed(2)} s`, emr:`QTc Fridericia: ${fri} ms, Bazett: ${baz} ms (${bVi}).` };
     }
   },
   {
     id: 'map', spec: 'cardio', short: 'Huyết áp trung bình (MAP)',
     vi: 'Huyết áp Động mạch Trung bình (MAP)',
     en: 'Mean Arterial Pressure (MAP)',
-    sub: 'Đánh giá áp lực tưới máu tạng đích (mục tiêu ≥ 65 mmHg trong hồi sức sốc).',
-    guide: 'Surviving Sepsis',
+    sub: 'Ngoài sốc nhiễm khuẩn, app chỉ báo con số. Mục tiêu 65 mmHg thuộc về một bệnh cảnh, không phải của mọi huyết áp.',
+    guide: 'SSC 2026 (bối cảnh sốc nhiễm khuẩn)',
     kw: 'map huyet ap trung binh mean arterial pressure soc',
     inputs: [
       { k:'sbp', t:'num', vi:'Huyết áp tâm thu (HATT)', en:'Systolic BP', u:'mmHg' },
-      { k:'dbp', t:'num', vi:'Huyết áp tâm trương (HATTr)', en:'Diastolic BP', u:'mmHg' }
+      { k:'dbp', t:'num', vi:'Huyết áp tâm trương (HATTr)', en:'Diastolic BP', u:'mmHg' },
+      { k:'ctx', t:'radio', vi:'Bối cảnh', en:'Context', opts:[
+        {v:'gen',l:'Không phải sốc nhiễm khuẩn — chỉ báo MAP'},
+        {v:'septic',l:'Sốc nhiễm khuẩn đang hồi sức (SSC 2026)'}] },
+      { k:'age', t:'num', show:s=>s.ctx==='septic', vi:'Tuổi (mục tiêu đổi từ 65 tuổi)', en:'Age', u:'tuổi', r:{phys:[0,120]} }
     ],
     calc: (s) => {
       const map = Math.round(((+s.sbp)+2*(+s.dbp))/3);
-      const lv = map<65?'very-high':map>110?'high':'low';
-      return { val:map, unit:'mmHg', lv, bVi:map<65?'Giảm tưới máu (<65)':map>110?'Tăng cao (>110)':'Bình thường', vi:map<65?'MAP < 65 mmHg: Nguy cơ giảm tưới máu cơ quan đích — cần bù dịch/vận mạch.':'Áp lực tưới máu đạt mục tiêu (≥ 65 mmHg).', en:`MAP = ${map} mmHg.`, emr:`MAP: ${map} mmHg (HA ${s.sbp}/${s.dbp}).` };
+      if (s.ctx !== 'septic') {
+        return { val:map, unit:'mmHg', lv:'info', bVi:'Chỉ báo MAP',
+          vi:'App không gắn màu hay mục tiêu phổ quát cho con số này: 65 mmHg là mục tiêu ban đầu của sốc nhiễm khuẩn, không phải ngưỡng tưới máu của mọi người, và một MAP cao cũng không có nhãn chung tách khỏi bệnh cảnh (đột quỵ, chấn thương sọ não, tăng huyết áp mạn và thai kỳ đều có khung riêng). Áp lực cũng chưa phải lưu lượng — hãy đọc cùng tri giác, da, nước tiểu và lactate khi có.',
+          en:`MAP = ${map} mmHg (no universal target applied).`, emr:`MAP: ${map} mmHg (HA ${s.sbp}/${s.dbp}).` };
+      }
+      const older = +s.age >= 65;
+      const target = older ? 'khoảng 60–65 mmHg' : '65 mmHg';
+      const below = older ? map < 60 : map < 65;
+      const inRange = older ? (map >= 60 && map <= 65) : map >= 65;
+      return { val:map, unit:'mmHg', lv:below?'very-high':inRange?'low':'moderate',
+        bVi:below?`Dưới mục tiêu ban đầu (${target})`:inRange?`Trong mục tiêu ban đầu (${target})`:`Trên khoảng ban đầu (${target})`,
+        vi:`SSC 2026: mục tiêu MAP ban đầu là 65 mmHg, riêng tuổi từ 65 là khoảng 60–65 mmHg. Đạt áp lực chưa chứng minh tưới máu đã đủ — lactate, đổ đầy mao mạch, tri giác và nước tiểu vẫn phải đi cùng, và SSC 2026 không khuyên đuổi lactate về bình thường bằng dịch. Phân biệt với định nghĩa: sốc nhiễm khuẩn Sepsis-3 là cần vận mạch để giữ MAP ≥65 kèm lactate >2 mmol/L dù đã bù dịch; đó là tiêu chí gọi tên, không phải mục tiêu điều trị cho mọi tuổi.`,
+        en:`MAP = ${map} mmHg; SSC 2026 initial target ${target}.`, emr:`MAP: ${map} mmHg (HA ${s.sbp}/${s.dbp}; sốc nhiễm khuẩn, mục tiêu ban đầu ${target}).` };
     }
   },
 
   // ==================== II. HÔ HẤP (8) ====================
   {
     id: 'gold', spec: 'pulm', short: 'GOLD COPD (ABE & 1–4)',
-    vi: 'GOLD COPD 2025/2026 (Phân độ 1–4 & Nhóm ABE)',
+    vi: 'GOLD COPD 2026 (Phân độ 1–4 & Nhóm ABE khởi trị)',
     en: 'GOLD COPD Airflow Limitation & ABE Group',
-    sub: 'Tự động phân độ tắc nghẽn (GOLD 1–4) và Nhóm điều trị (A, B, E) theo khuyến cáo GOLD mới nhất.',
-    guide: 'GOLD 2025/2026',
+    sub: 'GOLD 2026: một đợt cấp vừa hoặc nặng trong năm trước đã là nhóm E. ABE để khởi trị, không chấm lại mỗi lần tái khám.',
+    guide: 'GOLD 2026',
     kw: 'gold copd abe fev1 dot cap ho hap phoi tac nghen',
     inputs: [
       { k:'fev1', t:'num', vi:'FEV₁ sau giãn phế quản (% dự đoán)', en:'Post-BD FEV₁ (% pred)', u:'%' },
       { k:'mmrc', t:'select', vi:'Điểm khó thở mMRC', en:'mMRC Grade', opts:[{v:'0',l:'0'},{v:'1',l:'1'},{v:'2',l:'2'},{v:'3',l:'3'},{v:'4',l:'4'}] },
-      { k:'cat', t:'num', vi:'Điểm CAT (0–40)', en:'CAT Score', u:'điểm' },
-      { k:'em', t:'num', vi:'Số đợt cấp vừa trong 12 tháng qua', en:'Moderate exacerbations / year', u:'đợt' },
-      { k:'es', t:'num', vi:'Số đợt cấp nhập viện trong 12 tháng qua', en:'Hospitalized exacerbations / year', u:'đợt' }
+      { k:'cat', t:'num', vi:'Điểm CAAT, trước đây gọi CAT (0–40)', en:'CAAT Score (formerly CAT)', u:'điểm' },
+      { k:'em', t:'num', vi:'Đợt cấp vừa trong 12 tháng qua (dùng corticoid toàn thân và/hoặc kháng sinh)', en:'Moderate exacerbations / year', u:'đợt' },
+      { k:'es', t:'num', vi:'Đợt cấp nặng trong 12 tháng qua (đến cấp cứu hoặc nhập viện)', en:'Severe exacerbations / year', u:'đợt' }
     ],
     calc: (s) => {
       const f = +s.fev1;
       const g = f>=80?'GOLD 1 (Nhẹ)':f>=50?'GOLD 2 (TB)':f>=30?'GOLD 3 (Nặng)':'GOLD 4 (Rất nặng)';
-      const grp = ((+s.em>=2)||(+s.es>=1))?'E':((+s.mmrc>=2)||(+s.cat>=10))?'B':'A';
+      /* GOLD 2026: E từ MỘT đợt cấp vừa hoặc nặng; A/B chỉ khi 0 đợt.
+         mMRC và CAAT bất đồng thì CAAT quyết định triệu chứng — lựa chọn
+         thiết kế của app, vì GOLD khuyến khích bộ câu hỏi toàn diện. */
+      const exac = (+s.em) + (+s.es);
+      const symM = +s.mmrc >= 2, symC = +s.cat >= 10;
+      const discord = symM !== symC;
+      const grp = exac >= 1 ? 'E' : (symC ? 'B' : 'A');
       const lv = grp==='E'?'very-high':grp==='B'?'moderate':'low';
-      const tx = grp==='E'?'Khởi trị: LABA + LAMA (Thêm ICS thành bộ ba nếu Eosinophil máu ≥ 300 tế bào/µL).':grp==='B'?'Khởi trị: Phối hợp giãn phế quản kép LABA + LAMA.':'Khởi trị: Một thuốc giãn phế quản (ưu tiên tác dụng kéo dài).';
-      return { val:`Nhóm ${grp}`, unit:g, lv, bVi:`GOLD ${grp} • ${g}`, vi:tx, en:`GOLD 2025/2026 Group ${grp} (${g}).`, emr:`COPD ${g}, Nhóm ${grp} (FEV1 ${f}%, mMRC ${s.mmrc}, CAT ${s.cat}).` };
+      const tx = grp==='E'?'GOLD 2026 gợi ý khởi trị nhóm E bằng LABA + LAMA, xét thêm ICS theo bạch cầu ái toan máu và bệnh cảnh.':grp==='B'?'GOLD 2026 gợi ý khởi trị nhóm B bằng giãn phế quản kép LABA + LAMA.':'GOLD 2026 gợi ý khởi trị nhóm A bằng một thuốc giãn phế quản.';
+      const warnings = [];
+      if (discord && exac === 0) warnings.push(`mMRC ${s.mmrc} và CAAT ${s.cat} bất đồng về mức triệu chứng. App để CAAT quyết định (nhóm ${grp}) — đây là lựa chọn thiết kế của app, dựa trên việc GOLD khuyến khích bộ câu hỏi toàn diện hơn một câu khó thở; hãy ghi cả hai số trong hồ sơ.`);
+      if (discord && exac >= 1) warnings.push(`mMRC ${s.mmrc} và CAAT ${s.cat} bất đồng, nhưng đợt cấp đã đặt người này vào nhóm E bất kể triệu chứng.`);
+      return { val:`Nhóm ${grp}`, unit:g, lv, bVi:`GOLD 2026 ${grp} • ${g}`, warnings,
+        vi: tx + ' ABE là phân nhóm khởi trị: đừng chấm lại ABE ở mỗi lần tái khám rồi đổi thuốc theo nhóm mới — theo dõi đi theo triệu chứng và đợt cấp thực tế. Hướng dẫn COPD Bộ Y tế 2023 vẫn dùng ABCD của GOLD 2022, nên hồ sơ theo Bộ Y tế và nhóm này có thể khác tên cho cùng một người.',
+        extra: '<strong>Định nghĩa đợt cấp đã dùng:</strong> vừa là corticoid toàn thân và/hoặc kháng sinh, nặng là đến cấp cứu hoặc nhập viện. Chẩn đoán COPD vẫn cần FEV₁/FVC sau giãn phế quản và bối cảnh; ERS/ATS dùng giới hạn dưới bình thường (LLN) thay vì 0,7 cố định, app theo GOLD và ghi rõ bất đồng.',
+        en:`GOLD 2026 Group ${grp} (${g}).`, emr:`COPD ${g}, GOLD 2026 nhóm ${grp} (FEV1 ${f}%, mMRC ${s.mmrc}, CAAT ${s.cat}, đợt cấp vừa ${s.em}/nặng ${s.es}).` };
     }
   },
   {
@@ -1013,7 +1028,7 @@ const OLD_CALCULATORS = [
     vi: 'Thang điểm khó thở mMRC',
     en: 'Modified Medical Research Council (mMRC)',
     sub: 'Đánh giá mức độ khó thở trong sinh hoạt (mốc ≥ 2 điểm là triệu chứng nhiều trong COPD).',
-    guide: 'GOLD 2025/2026',
+    guide: 'GOLD 2026',
     kw: 'mmrc kho tho dyspnea copd ho hap',
     inputs: [
       { k:'g', t:'radio', vi:'Chọn mức độ khó thở', en:'Dyspnea Grade', opts:[
@@ -1026,16 +1041,16 @@ const OLD_CALCULATORS = [
     ],
     calc: (s) => {
       const g = +s.g;
-      return { val:`mMRC ${g}`, unit:'/ 4', lv:g>=3?'high':g===2?'moderate':'low', bVi:g>=2?'Triệu chứng nhiều (≥2)':'Triệu chứng ít (0–1)', vi:g>=2?'Mức độ khó thở nhiều (tương ứng Nhóm B hoặc E trong COPD).':'Mức độ khó thở nhẹ.', en:`mMRC Grade ${g}.`, emr:`mMRC: ${g}/4 điểm.` };
+      return { val:`mMRC ${g}`, unit:'/ 4', lv:g>=3?'high':g===2?'moderate':'low', bVi:g>=2?'Triệu chứng nhiều (≥2)':'Triệu chứng ít (0–1)', vi:g>=2?'Đây là phía nhiều triệu chứng của trục triệu chứng. Một mình mMRC không cho nhóm GOLD: đợt cấp trong năm trước quyết định E trước, và khi mMRC bất đồng với CAAT, app để CAAT quyết định triệu chứng.':'Phía ít triệu chứng của trục khó thở. Nhóm GOLD vẫn cần CAAT và tiền sử đợt cấp.', en:`mMRC Grade ${g}.`, emr:`mMRC: ${g}/4 điểm.` };
     }
   },
   {
-    id: 'cat', spec: 'pulm', short: 'CAT (COPD Test)',
-    vi: 'Bộ câu hỏi đánh giá COPD (CAT)',
-    en: 'COPD Assessment Test (CAT)',
+    id: 'cat', spec: 'pulm', short: 'CAAT (trước đây CAT)',
+    vi: 'Bộ câu hỏi đánh giá COPD — CAAT (trước đây CAT)',
+    en: 'COPD Assessment Test (CAAT, formerly CAT)',
     sub: '8 câu hỏi đánh giá tác động của COPD lên cuộc sống (0–40 điểm; mốc ≥ 10 là triệu chứng nhiều).',
-    guide: 'GOLD 2025/2026',
-    kw: 'cat copd ho dom nang nguc giac ngu',
+    guide: 'GOLD 2026',
+    kw: 'caat cat copd ho dom nang nguc giac ngu',
     inputs: [
       { k:'q1', t:'slider', vi:'1. Ho (0: Không ho ↔ 5: Ho thường xuyên)', min:0, max:5 },
       { k:'q2', t:'slider', vi:'2. Đờm trong phổi (0: Không ↔ 5: Rất nhiều đờm)', min:0, max:5 },
@@ -1050,40 +1065,63 @@ const OLD_CALCULATORS = [
       const sc = ['q1','q2','q3','q4','q5','q6','q7','q8'].reduce((a,k)=>a+(+s[k]),0);
       const lv = sc<10?'low':sc<=20?'moderate':sc<=30?'high':'very-high';
       const bVi = sc<10?'Ảnh hưởng thấp (<10)':sc<=20?'Trung bình (10–20)':sc<=30?'Cao (21–30)':'Rất cao (>30)';
-      return { val:sc, unit:'/ 40 điểm', lv, bVi, vi:sc>=10?'CAT ≥ 10 điểm: Gánh nặng triệu chứng cao (Nhóm B hoặc E trong GOLD).':'Gánh nặng triệu chứng thấp (<10).', en:`CAT Score = ${sc}/40.`, emr:`CAT Score: ${sc}/40 điểm (${bVi}).` };
+      return { val:sc, unit:'/ 40 điểm', lv, bVi, vi:sc>=10?'CAAT ≥10 là phía nhiều triệu chứng. Nhóm GOLD còn cần tiền sử đợt cấp, vì một đợt cấp vừa hay nặng đã đặt người bệnh vào E bất kể điểm này.':'Gánh nặng triệu chứng thấp hơn (<10); đợt cấp trong năm trước vẫn có thể đặt người bệnh vào nhóm E.', en:`CAAT Score = ${sc}/40.`, emr:`CAAT (trước đây CAT): ${sc}/40 điểm (${bVi}).` };
     }
   },
   {
-    id: 'arf', spec: 'pulm', short: 'Phân độ Suy hô hấp cấp',
-    vi: 'Phân độ Suy hô hấp cấp (Lâm sàng & Khí máu)',
-    en: 'Acute Respiratory Failure Severity Grading',
-    sub: 'Đánh giá nhanh mức độ suy hô hấp (Trung bình / Nặng / Nguy kịch).',
-    guide: 'Bộ Y tế VN / Hồi sức',
-    kw: 'suy ho hap cap spo2 ph mach nhip tho tim tai',
+    id: 'arf', spec: 'pulm', short: 'Suy hô hấp cấp (BYT 2015)',
+    vi: 'Suy hô hấp cấp — khí máu và dấu hiệu lâm sàng (1493/QĐ-BYT 2015)',
+    en: 'Acute Respiratory Failure: Blood Gas and Clinical Signs',
+    sub: 'Danh sách đối chiếu, không phải thang điểm. Văn bản 2015 mô tả nặng và nguy kịch một cách định tính.',
+    guide: '1493/QĐ-BYT 2015',
+    kw: 'suy ho hap cap spo2 pao2 paco2 khi mau kho tho tim tai bo y te',
     inputs: [
-      { k:'gcs', t:'select', vi:'Tri giác (Glasgow)', en:'GCS', opts:[{v:'0',l:'GCS 15 — Trung bình'},{v:'1',l:'GCS 13–15, kích thích — Nặng'},{v:'2',l:'GCS <13, lơ mơ, hôn mê — Nguy kịch'}] },
-      { k:'rr', t:'select', vi:'Nhịp thở', en:'Respiratory Rate', opts:[{v:'0',l:'25–30 lần/phút — Trung bình'},{v:'1',l:'30–40 lần/phút — Nặng'},{v:'2',l:'>40 hoặc <10 lần/phút — Nguy kịch'}] },
-      { k:'spo2', t:'select', vi:'SpO₂ (thở khí trời)', en:'SpO₂', opts:[{v:'0',l:'< 95% — Trung bình'},{v:'1',l:'< 92% — Nặng'},{v:'2',l:'< 90% — Nguy kịch'}] },
-      { k:'cy', t:'select', vi:'Tím tái & Vã mồ hôi', en:'Cyanosis / Sweating', opts:[{v:'0',l:'Nhẹ (+) — Trung bình'},{v:'1',l:'Rõ (++) — Nặng'},{v:'2',l:'Nhiều (+++) — Nguy kịch'}] },
-      { k:'ph', t:'select', vi:'pH máu động mạch', en:'Arterial pH', opts:[{v:'0',l:'7.35 – 7.45 — Trung bình'},{v:'1',l:'7.25 – 7.35 — Nặng'},{v:'2',l:'< 7.25 — Nguy kịch'}] }
+      { k:'air', t:'radio', row2:true, vi:'Khí máu lấy khi nào?', en:'Sampling condition', opts:[
+        {v:'room',l:'Thở khí phòng'},{v:'o2',l:'Đang thở oxy / hỗ trợ hô hấp'}] },
+      { k:'pao2', t:'num', opt:true, vi:'PaO₂ (nếu có khí máu)', en:'PaO2', ut:{si:'mmHg',cv:'kPa',f:0.133322}, r:{phys:[10,700]} },
+      { k:'paco2', t:'num', opt:true, vi:'PaCO₂ (nếu có khí máu)', en:'PaCO2', ut:{si:'mmHg',cv:'kPa',f:0.133322}, r:{phys:[5,250]} },
+      { k:'s1', t:'chk', pts:'dấu hiệu', vi:'Tri giác giảm, kích thích, lơ mơ hoặc hôn mê', en:'Altered consciousness' },
+      { k:'s2', t:'chk', pts:'dấu hiệu', vi:'Công thở tăng rõ: co kéo cơ hô hấp phụ, thở nghịch thường, không nói hết câu', en:'Increased work of breathing' },
+      { k:'s3', t:'chk', pts:'dấu hiệu', vi:'Nhịp thở rất nhanh hoặc rất chậm, hoặc có cơn ngừng thở', en:'Extreme respiratory rate' },
+      { k:'s4', t:'chk', pts:'dấu hiệu', vi:'Tím tái, vã mồ hôi, hoặc SpO₂ không giữ được dù đã cho oxy', en:'Cyanosis / refractory hypoxemia' },
+      { k:'s5', t:'chk', pts:'dấu hiệu', vi:'Huyết động không ổn định đi kèm (tụt áp, rối loạn nhịp)', en:'Hemodynamic instability' },
+      { k:'s6', t:'chk', pts:'dấu hiệu', vi:'Diễn biến xấu nhanh hoặc không đáp ứng hỗ trợ oxy đang dùng', en:'Rapid deterioration' }
     ],
     calc: (s) => {
-      const mx = Math.max(+s.gcs,+s.rr,+s.spo2,+s.cy,+s.ph);
-      const m = [{v:'Trung bình',lv:'moderate',r:'Thở oxy kính mũi/mask, theo dõi SpO₂.'},{v:'Nặng',lv:'high',r:'Oxy lưu lượng cao / HFNC hoặc NIV, làm khí máu.'},{v:'Nguy kịch',lv:'very-high',r:'Cấp cứu ngay! Chuẩn bị đặt nội khí quản & thở máy.'}][mx];
-      return { val:m.v, unit:'Suy hô hấp', lv:m.lv, bVi:'Mức độ '+m.v, vi:m.r, en:`Acute Respiratory Failure: ${mx===2?'Critical':mx===1?'Severe':'Moderate'}.`, emr:`Suy hô hấp cấp: Mức độ ${m.v}.` };
+      /* Bảng ba mức trung bình/nặng/nguy kịch của bản trước không có trong
+         1493/QĐ-BYT 2015. Văn bản đó cho tiêu chí khí máu và mô tả hai mức
+         nặng/nguy kịch bằng chữ, chưa thẩm định; dựng một luật cộng điểm
+         từ đó sẽ là bịa độ chính xác, nên app chỉ đối chiếu và liệt kê. */
+      const signs = ['s1','s2','s3','s4','s5','s6'].filter(k=>s[k]).length;
+      const hasP = s.pao2 != null, hasC = s.paco2 != null;
+      const hypox = hasP && s.air==='room' && +s.pao2 < 60;
+      const hyper = hasC && +s.paco2 > 50;
+      const gas = [];
+      if (hasP) gas.push(s.air==='room'
+        ? `PaO₂ ${fmtNum(+s.pao2)} mmHg thở khí phòng ${hypox?'đạt':'chưa đạt'} tiêu chí <60 mmHg của văn bản 2015`
+        : `PaO₂ ${fmtNum(+s.pao2)} mmHg lấy khi đang thở oxy, nên không đối chiếu thẳng với mốc <60 mmHg khí phòng được — dùng tỷ số P/F thay thế`);
+      if (hasC) gas.push(`PaCO₂ ${fmtNum(+s.paco2)} mmHg ${hyper?'trên':'không trên'} mốc 50 mmHg`);
+      if (!gas.length) gas.push('Chưa có khí máu, nên chưa đối chiếu được tiêu chí PaO₂ <60 mmHg thở khí phòng hay PaCO₂ >50 mmHg');
+      const met = hypox || hyper;
+      return { val: met?'Đạt tiêu chí khí máu':'Chưa kết luận từ khí máu', unit:`${signs} dấu hiệu lâm sàng đã tích`,
+        lv:'info', bVi:'Không phân độ tự động (BYT 2015 định tính)',
+        vi: gas.join('. ') + `. Bộ Y tế 2015 (1493/QĐ-BYT) mô tả hai mức nặng và nguy kịch bằng chữ, chưa được thẩm định như một thang điểm, và bảng ba mức của bản trước không nằm trong văn bản đó. App vì thế không tự xếp mức và không tự chỉ định đặt nội khí quản: quyết định dựa trên oxy hóa, thông khí và pH, tri giác cùng khả năng bảo vệ đường thở, công thở, huyết động và đáp ứng với hỗ trợ đang dùng.`,
+        extra: '<strong>Đi tiếp:</strong> khí máu đầy đủ cho pH và bù trừ, tỷ số P/F hoặc S/F cho oxy hóa theo FiO₂, NEWS2 cho quỹ đạo sinh hiệu. Tăng CO₂ mạn ở COPD có thể cho PaCO₂ trên 50 mmHg mà không phải suy hô hấp cấp mới — pH và diễn biến mới phân biệt được.',
+        en:`Acute respiratory failure checklist: ${signs} clinical signs; blood-gas criterion ${met?'met':'not established'}. No automatic grading.`,
+        emr:`Suy hô hấp cấp (đối chiếu BYT 2015): ${gas.join('; ')}; ${signs} dấu hiệu lâm sàng. App không phân độ tự động.` };
     }
   },
   {
     id: 'curb65', spec: 'pulm', short: 'CURB-65 / CRB-65',
     vi: 'CURB-65 / CRB-65 — Viêm phổi cộng đồng (CAP)',
     en: 'CURB-65 Severity Score for Pneumonia',
-    sub: 'Đánh giá độ nặng và quyết định nơi điều trị (Ngoại trú / Nội trú / ICU).',
-    guide: 'BTS / ATS-IDSA',
+    sub: 'Tiên lượng và hỗ trợ quyết định nơi điều trị. ICU xét theo tiêu chí viêm phổi nặng ATS, không theo mốc CURB.',
+    guide: 'Lim 2003 · ATS/IDSA 2019, NICE NG250 2025',
     kw: 'curb65 crb65 viem phoi cap pneumonia ho hap',
     inputs: [
       { k:'mode', t:'radio', row2:true, vi:'Có xét nghiệm urea không?', en:'Urea available?', opts:[{v:'curb',l:'Có — CURB-65 (0–5)'},{v:'crb',l:'Không — CRB-65 (0–4)'}] },
       { k:'c', t:'chk', pts:'+1', vi:'C — Lú lẫn mới xuất hiện', en:'New-onset confusion' },
-      { k:'u', t:'chk', pts:'+1', show:s=>s.mode==='curb', vi:'U — Urea > 7 mmol/L (hoặc BUN > 19 mg/dL)', en:'Urea > 7 mmol/L' },
+      { k:'u', t:'chk', pts:'+1', show:s=>s.mode==='curb', vi:'U — Urea > 7 mmol/L (BUN > 19,6 mg/dL)', en:'Urea > 7 mmol/L' },
       { k:'r', t:'chk', pts:'+1', vi:'R — Nhịp thở ≥ 30 lần/phút', en:'Respiratory rate ≥ 30/min' },
       { k:'b', t:'chk', pts:'+1', vi:'B — Huyết áp thấp (HATT < 90 hoặc HATTr ≤ 60 mmHg)', en:'BP < 90/60 mmHg' },
       { k:'a', t:'chk', pts:'+1', vi:'65 — Tuổi ≥ 65', en:'Age ≥ 65 years' }
@@ -1091,50 +1129,77 @@ const OLD_CALCULATORS = [
     calc: (s) => {
       const curb = s.mode === 'curb';
       const sc = ['c','r','b','a'].reduce((a,k)=>a+(s[k]?1:0),0) + (curb && s.u ? 1 : 0);
-      const caveat = ' Thang không xét giảm oxy máu, bệnh đồng mắc, khả năng uống thuốc hay hoàn cảnh xã hội; người trẻ nặng vẫn có thể điểm thấp.';
+      const caveat = ' Thang không xét giảm oxy máu, bệnh đồng mắc, khả năng uống thuốc hay hoàn cảnh xã hội; người trẻ nặng vẫn có thể điểm thấp. ATS/IDSA 2019 ưu tiên PSI cho quyết định nhập viện khi tính được, trong khi NICE NG250 (2025) vẫn giữ CURB-65.';
       if (!curb) {
         const lv = sc===0?'low':sc<=2?'moderate':'very-high';
         const bVi = sc===0?'Thấp (0)':sc<=2?'Trung bình (1–2)':'Cao (3–4)';
         return { val:sc, unit:'/ 4 điểm (CRB-65)', lv, bVi,
-          vi:(sc===0?'Nguy cơ thấp trong đoàn hệ gốc.':sc<=2?'Nguy cơ trung bình — cân nhắc nhập viện và làm urea để chấm CURB-65 đầy đủ.':'Nguy cơ cao — nhập viện, cân nhắc chăm sóc tích cực.')+caveat,
+          vi:(sc===0?'Nguy cơ thấp trong đoàn hệ gốc.':sc<=2?'Nguy cơ trung bình — cân nhắc nhập viện và làm urea để chấm CURB-65 đầy đủ.':'Nguy cơ cao — nhập viện; mức chăm sóc xét theo tiêu chí viêm phổi nặng ATS và nhu cầu hỗ trợ cơ quan.')+caveat,
           en:`CRB-65 = ${sc}/4.`, emr:`CRB-65: ${sc}/4 điểm (${bVi}).` };
       }
       const lv = sc<=1?'low':sc===2?'moderate':'very-high';
       const bVi = sc<=1?'Thấp (0–1)':sc===2?'Trung bình (2)':'Cao (3–5)';
       return { val:sc, unit:'/ 5 điểm (CURB-65)', lv, bVi,
-        vi:(sc<=1?'Tử vong 30 ngày dưới khoảng 3% trong đoàn hệ gốc; điều trị ngoại trú chỉ hợp lý khi oxy hóa, uống thuốc và theo dõi đều ổn.':sc===2?'Tử vong 30 ngày khoảng 9% trong đoàn hệ gốc — thường nhập viện.':'Tử vong 30 ngày cao trong đoàn hệ gốc — điều trị tích cực, cân nhắc ICU, đặc biệt từ 4 điểm.')+caveat,
+        vi:(sc<=1?'Tử vong 30 ngày dưới khoảng 3% trong đoàn hệ gốc; điều trị ngoại trú chỉ hợp lý khi oxy hóa, uống thuốc và theo dõi đều ổn.':sc===2?'Tử vong 30 ngày khoảng 9% trong đoàn hệ gốc — thường nhập viện.':'Tử vong 30 ngày cao trong đoàn hệ gốc. App không suy ICU từ mốc CURB: tiêu chí viêm phổi nặng ATS là một tiêu chí chính (sốc nhiễm khuẩn cần vận mạch, hoặc suy hô hấp cần thông khí) hoặc từ ba tiêu chí phụ — xem bài học.')+caveat,
         en:`CURB-65 = ${sc}/5.`, emr:`CURB-65: ${sc}/5 điểm (${bVi}).` };
     }
   },
   {
     id: 'pf', spec: 'pulm', short: 'Tỷ số P/F & S/F (ARDS)',
     vi: 'Tỷ số PaO₂/FiO₂ (P/F) & SpO₂/FiO₂ (S/F)',
-    en: 'PaO₂/FiO₂ & SpO₂/FiO₂ Ratio (ARDS)',
-    sub: 'Đánh giá mức độ suy hô hấp giảm oxy máu và phân độ ARDS theo Global ARDS 2024.',
+    en: 'PaO2/FiO2 & SpO2/FiO2 Ratio (ARDS)',
+    sub: 'Định nghĩa ARDS toàn cầu 2024: phân độ S/F được ở người đặt nội khí quản với PEEP ≥5; chưa đặt ống chỉ có ngưỡng vào.',
     guide: 'Global ARDS 2024',
-    kw: 'pf sf pao2 fio2 spo2 ards oxy mau ho hap',
+    kw: 'pf sf pao2 fio2 spo2 ards oxy mau ho hap peep',
     requireAny: [['pao2','spo2']],
     inputs: [
-      { k:'pao2', t:'num', opt:true, vi:'PaO₂ (khí máu động mạch)', en:'PaO₂', u:'mmHg' },
-      { k:'spo2', t:'num', opt:true, vi:'SpO₂ (khi không có khí máu; S/F chỉ tin cậy khi ≤ 97%)', en:'SpO₂', u:'%' },
-      { k:'fio2', t:'num', vi:'FiO₂ (21% đến 100%)', en:'FiO₂ (%)', u:'%' }
+      { k:'ctx', t:'radio', vi:'Bối cảnh hỗ trợ hô hấp', en:'Respiratory support', opts:[
+        {v:'intub',l:'Đặt nội khí quản, PEEP ≥ 5 cmH₂O (phân độ được)'},
+        {v:'nonintub',l:'Chưa đặt nội khí quản (chỉ có ngưỡng vào định nghĩa)'},
+        {v:'unknown',l:'Chưa rõ / chỉ cần tỷ số'}] },
+      { k:'pao2', t:'num', opt:true, vi:'PaO₂ (khí máu động mạch)', en:'PaO2', u:'mmHg' },
+      { k:'spo2', t:'num', opt:true, vi:'SpO₂ (S/F chỉ khi ≤ 97%)', en:'SpO2', u:'%' },
+      { k:'fio2', t:'num', vi:'FiO₂ (21% đến 100%)', en:'FiO2 (%)', u:'%' }
     ],
     calc: (s) => {
+      /* Phân dải trên số chưa làm tròn: S/F 148,4 hiển thị 148 nhưng thuộc
+         dải trên, và mốc nặng là ≤148 chứ không phải 150. */
       const f = (+s.fio2)/100;
-      const hasP = s.pao2 != null, hasS = s.spo2 != null;
-      const pf = hasP ? Math.round((+s.pao2)/f) : null;
-      const sf = hasS ? Math.round((+s.spo2)/f) : null;
-      if (pf === null) {
-        const lv = sf>315?'low':sf>235?'moderate':sf>150?'high':'very-high';
-        return { val:sf, unit:'S/F (chưa có khí máu)', lv, bVi: sf<=315?'S/F ≤ 315 — tương đương P/F ≤ 300':'S/F > 315',
-          vi:`Tỷ số SpO₂/FiO₂ = ${sf}. Định nghĩa ARDS toàn cầu dùng S/F ≤ 315 khi SpO₂ ≤ 97% thay cho P/F ≤ 300; phân độ nặng chính thức vẫn dựa trên P/F và mức PEEP/hỗ trợ hô hấp, nên làm khí máu khi có thể.`,
-          en:`SpO2/FiO2 = ${sf}.`, emr:`S/F: ${sf} (chưa có khí máu).` };
+      const pf = s.pao2 != null ? (+s.pao2)/f : null;
+      const sfOk = s.spo2 != null && +s.spo2 <= 97;
+      const sf = sfOk ? (+s.spo2)/f : null;
+      const intub = s.ctx === 'intub';
+      const caveat = ' Đây mới là tiêu chí oxy hóa: ARDS còn cần khởi phát trong một tuần, mờ hai bên không giải thích đủ bởi suy tim hay quá tải dịch, và điều kiện hỗ trợ hô hấp của định nghĩa.';
+      if (pf === null && sf === null) {
+        return { val:'Chưa tính được', unit:'SpO₂ > 97%', lv:'info', bVi:'Không có tỷ số có thẩm quyền',
+          vi:'Chỉ có SpO₂ trên 97%, vùng phẳng của đường cong phân ly oxy, nên app không đưa S/F. Định nghĩa toàn cầu 2024 chỉ dùng S/F khi SpO₂ ≤97%. Hãy làm khí máu, hoặc đo lại khi FiO₂ đã hạ an toàn.',
+          en:'No authoritative S/F when SpO2 > 97%.', emr:`P/F-S/F: chưa tính được (chỉ có SpO2 ${s.spo2}%).` };
       }
-      const lv = pf>300?'low':pf>200?'moderate':pf>100?'high':'very-high';
-      const bVi = pf>300?'Trên 300':pf>200?'ARDS nhẹ theo oxy hóa (201–300)':pf>100?'ARDS vừa theo oxy hóa (101–200)':'ARDS nặng theo oxy hóa (≤100)';
-      return { val:pf, unit:'mmHg (P/F)', lv, bVi,
-        vi:`P/F = ${pf} mmHg${sf!==null?`, S/F = ${sf}`:''}. Đây mới là tiêu chí oxy hóa: chẩn đoán và phân độ ARDS còn cần thời điểm khởi phát, hình ảnh hai phổi, loại trừ phù phổi do tim và mức PEEP/hỗ trợ hô hấp.`,
-        en:`PaO2/FiO2 = ${pf} mmHg${sf!==null?` | SpO2/FiO2 = ${sf}`:''}.`, emr:`P/F: ${pf} mmHg (${bVi})${sf!==null?`, S/F: ${sf}`:''}.` };
+      if (pf === null) {
+        const band = sf > 315 ? ['Trên ngưỡng vào (>315)','low']
+          : sf > 235 ? ['235 < S/F ≤ 315','moderate']
+          : sf > 148 ? ['148 < S/F ≤ 235','high'] : ['S/F ≤ 148','very-high'];
+        const grade = sf > 315 ? 'trên ngưỡng oxy hóa của định nghĩa'
+          : sf > 235 ? 'dải oxy hóa nhẹ' : sf > 148 ? 'dải oxy hóa trung bình' : 'dải oxy hóa nặng';
+        return { val:Math.round(sf), unit:'S/F', lv:band[1], bVi:band[0],
+          vi:`S/F = ${fmtNum(sf,1)} (phân dải trước làm tròn). ` + (intub
+            ? `Ở người đặt nội khí quản với PEEP ≥5 cmH₂O, định nghĩa toàn cầu 2024 phân độ được bằng S/F: đây là ${grade}. Câu cũ rằng phân độ chính thức chỉ dựa P/F không còn đúng.`
+            : s.ctx==='nonintub' ? `Chưa đặt nội khí quản thì định nghĩa chỉ cho ngưỡng vào (S/F ≤315 khi SpO₂ ≤97%, kèm điều kiện hỗ trợ oxy), không có phân độ nhẹ/vừa/nặng. Dải số học ở trên chỉ để mô tả.` 
+            : 'Chưa rõ bối cảnh hỗ trợ nên app chỉ mô tả dải số học, không gán độ ARDS.') + caveat,
+          en:`SpO2/FiO2 = ${fmtNum(sf,1)} (${band[0]}).`, emr:`S/F: ${Math.round(sf)} (${band[0]}${intub?', đặt NKQ PEEP ≥5':''}).` };
+      }
+      const band = pf > 300 ? ['Trên 300','low']
+        : pf > 200 ? ['200 < P/F ≤ 300','moderate']
+        : pf > 100 ? ['100 < P/F ≤ 200','high'] : ['P/F ≤ 100','very-high'];
+      const grade = pf > 300 ? 'trên ngưỡng oxy hóa của định nghĩa'
+        : pf > 200 ? 'dải oxy hóa nhẹ' : pf > 100 ? 'dải oxy hóa trung bình' : 'dải oxy hóa nặng';
+      return { val:Math.round(pf), unit:'mmHg (P/F)', lv:band[1], bVi:band[0],
+        vi:`P/F = ${fmtNum(pf,1)} mmHg${sf!==null?`, S/F = ${fmtNum(sf,1)}`:(s.spo2!=null?' (SpO₂ >97% nên không tính S/F)':'')} (phân dải trước làm tròn). ` + (intub
+          ? `Đặt nội khí quản với PEEP ≥5 cmH₂O: đây là ${grade} nếu đủ các tiêu chí còn lại.`
+          : s.ctx==='nonintub' ? 'Chưa đặt nội khí quản thì chỉ có ngưỡng vào định nghĩa (P/F ≤300 kèm điều kiện hỗ trợ), không có phân độ.'
+          : 'Chưa rõ bối cảnh hỗ trợ nên app chỉ mô tả dải số học.') + caveat,
+        en:`PaO2/FiO2 = ${fmtNum(pf,1)} mmHg${sf!==null?`, SpO2/FiO2 = ${fmtNum(sf,1)}`:''}.`,
+        emr:`P/F: ${Math.round(pf)} mmHg (${band[0]}${intub?', đặt NKQ PEEP ≥5':''})${sf!==null?`, S/F: ${Math.round(sf)}`:''}.` };
     }
   },
   {
@@ -1142,7 +1207,7 @@ const OLD_CALCULATORS = [
     vi: 'Kiểm soát Hen phế quản (ACT)',
     en: 'Asthma Control Test (ACT)',
     sub: '5 câu hỏi đánh giá mức độ kiểm soát hen trong 4 tuần qua (5–25 điểm).',
-    guide: 'GINA 2025/2026',
+    guide: 'GINA 2026',
     kw: 'act hen phe quan asthma kiem soat gina',
     inputs: [
       { k:'q1', t:'slider', vi:'1. Hạn chế công việc/học tập (1: Luôn luôn ↔ 5: Không bao giờ)', min:1, max:5 },
@@ -1154,8 +1219,10 @@ const OLD_CALCULATORS = [
     calc: (s) => {
       const sc = ['q1','q2','q3','q4','q5'].reduce((a,k)=>a+(+s[k]),0);
       const lv = sc>=20?'low':sc>=16?'moderate':'very-high';
-      const bVi = sc===25?'Kiểm soát hoàn toàn':sc>=20?'Kiểm soát tốt (20–24)':'Chưa kiểm soát (≤19)';
-      return { val:sc, unit:'/ 25 điểm', lv, bVi, vi:sc<=19?'Hen chưa kiểm soát — kiểm tra kỹ thuật hít, tuân thủ và cân nhắc nâng bậc theo GINA.':'Hen kiểm soát tốt. Duy trì phác đồ và tái khám định kỳ.', en:`ACT Score = ${sc}/25.`, emr:`ACT (Hen): ${sc}/25 điểm (${bVi}).` };
+      const bVi = sc===25?'Kiểm soát hoàn toàn (25)':sc>=20?'Kiểm soát tốt (20–25)':sc>=16?'Chưa kiểm soát tốt (16–19)':'Kiểm soát rất kém (5–15)';
+      return { val:sc, unit:'/ 25 điểm', lv, bVi,
+        vi:(sc<=15?'Kiểm soát rất kém trong bốn tuần qua. Trước khi nâng bậc, kiểm tra kỹ thuật hít, tuân thủ, yếu tố khởi phát và chẩn đoán — GINA 2026 đặt các bước đó trước thuốc thêm.':sc<=19?'Chưa kiểm soát tốt. Kiểm tra kỹ thuật hít và tuân thủ trước, rồi mới bàn bậc điều trị theo GINA 2026.':'Triệu chứng kiểm soát tốt, nhưng ACT không đo nguy cơ đợt cấp tương lai: đợt cấp cũ, chức năng phổi và dùng thuốc cắt cơn vẫn phải hỏi riêng.'),
+        en:`ACT Score = ${sc}/25.`, emr:`ACT (Hen): ${sc}/25 điểm (${bVi}).` };
     }
   },
   {
@@ -1174,7 +1241,7 @@ const OLD_CALCULATORS = [
     calc: (s) => {
       const sc = (+s.bmi)+(+s.fev)+(+s.mm)+(+s.wk);
       const sv = sc<=2?'80%':sc<=4?'67%':sc<=6?'57%':'18%';
-      return { val:sc, unit:'/ 10 điểm', lv:sc<=2?'low':sc<=4?'moderate':sc<=6?'high':'very-high', bVi:`Sống còn 4 năm: ${sv}`, vi:`Tỷ lệ sống còn sau 4 năm ước tính khoảng ${sv}.`, en:`BODE Index = ${sc}/10 (4-yr survival ~${sv}).`, emr:`BODE Index: ${sc}/10 điểm (Sống còn 4 năm ~${sv}).` };
+      return { val:sc, unit:'/ 10 điểm', lv:sc<=2?'low':sc<=4?'moderate':sc<=6?'high':'very-high', bVi:sc<=2?'Nhóm I (0–2)':sc<=4?'Nhóm II (3–4)':sc<=6?'Nhóm III (5–6)':'Nhóm IV (7–10)', vi:`Trong đoàn hệ Celli 2004, nhóm này đi kèm sống còn bốn năm khoảng ${sv}. Đó là con số của đoàn hệ trước điều trị hiện đại, hữu ích để thấy gradient chứ không phải tiên lượng cá nhân — app vì thế không đưa phần trăm vào hồ sơ.`, en:`BODE Index = ${sc}/10.`, emr:`BODE Index: ${sc}/10 điểm.` };
     }
   },
 
@@ -1184,10 +1251,10 @@ const OLD_CALCULATORS = [
     vi: 'SCORE2-Diabetes (Nguy cơ tim mạch 10 năm ở ĐTĐ típ 2)',
     en: 'SCORE2-Diabetes 10-Year CVD Risk',
     sub: 'Phân tầng nguy cơ tim mạch 10 năm cho BN ĐTĐ típ 2 (40–69 tuổi, chưa có ASCVD/TOD nặng).',
-    guide: 'ESC 2023 DM / ADA 2025–2026',
+    guide: 'ESC đái tháo đường 2023',
     kw: 'score2-diabetes dai thao duong tim mach hba1c egfr',
     inputs: [
-      { k:'ascvd', t:'chk', pts:'Rất cao', vi:'ĐÃ CÓ bệnh tim mạch xơ vữa (ASCVD) hoặc tổn thương cơ quan đích nặng (eGFR <45, uACR >300)', en:'Established ASCVD or Severe Target-Organ Damage' },
+      { k:'ascvd', t:'chk', pts:'Rất cao', vi:'ĐÃ CÓ ASCVD, hoặc tổn thương cơ quan đích nặng: eGFR <45; hoặc eGFR 45–59 kèm uACR 3–30 mg/mmol; hoặc uACR >30 mg/mmol (>300 mg/g); hoặc bệnh vi mạch ở ≥3 vị trí', en:'Established ASCVD or Severe Target-Organ Damage' },
       { k:'age', t:'num', show:s=>!s.ascvd, vi:'Tuổi hiện tại (40–69)', en:'Age', u:'tuổi' },
       { k:'sex', t:'radio', show:s=>!s.ascvd, row2:true, vi:'Giới tính', en:'Sex', opts:[{v:'male',l:'Nam'},{v:'female',l:'Nữ'}] },
       { k:'smoke', t:'radio', show:s=>!s.ascvd, row2:true, vi:'Hút thuốc lá', en:'Smoking', opts:[{v:'0',l:'Không'},{v:'1',l:'Có'}] },
@@ -1200,12 +1267,15 @@ const OLD_CALCULATORS = [
       { k:'reg', t:'select', show:s=>!s.ascvd, vi:'Phân vùng nguy cơ dân số', en:'Risk Region', opts:[{v:'low',l:'Thấp (Low)'},{v:'moderate',l:'Trung bình (Moderate)'},{v:'high',l:'Cao (High)'},{v:'very-high',l:'Rất cao (Very High)'}] }
     ],
     calc: (s) => {
-      if (s.ascvd) return { val:'Rất cao', unit:'(ASCVD / TOD)', lv:'very-high', bVi:'Nguy cơ rất cao', vi:'Tự động thuộc nhóm NGUY CƠ RẤT CAO. Mục tiêu LDL-C < 1.4 mmol/L (<55 mg/dL); ưu tiên SGLT2i và/hoặc GLP-1 RA.', en:'Automatic Very High CVD Risk.', emr:'SCORE2-Diabetes: Nguy cơ RẤT CAO (có ASCVD/TOD nặng).' };
+      if (s.ascvd) return { val:'Rất cao', unit:'(ASCVD / TOD)', lv:'very-high', bVi:'Nguy cơ rất cao', vi:'ESC 2023 xếp thẳng nhóm nguy cơ rất cao, nên không tính phần trăm nữa. Mục tiêu LDL-C <1,4 mmol/L (<55 mg/dL) và giảm ≥50% so với nền; SGLT2i và/hoặc GLP-1 RA được xét theo tim, thận và cân nặng chứ không tự động theo ô tích này.', en:'Automatic Very High CVD Risk.', emr:'SCORE2-Diabetes: Nguy cơ RẤT CAO (có ASCVD/TOD nặng).' };
       const r = calcSCORE2Diabetes(+s.age, s.sex, s.smoke==='1', +s.sbp, +s.tc, +s.hdl, +s.dmAge, +s.hba1c, +s.egfr, s.reg);
       const lv = r<5?'low':r<10?'moderate':r<20?'high':'very-high';
       const bVi = r<5?'Thấp (<5%)':r<10?'Trung bình (5–<10%)':r<20?'Cao (10–<20%)':'Rất cao (≥20%)';
-      const ldl = r>=20?'< 1.4 mmol/L (<55 mg/dL)':r>=10?'< 1.8 mmol/L (<70 mg/dL)':'< 2.6 mmol/L (<100 mg/dL)';
-      return { val:r.toFixed(1)+'%', unit:'10 năm', lv, bVi, vi:`Mục tiêu LDL-C: ${ldl}. ${r>=10?'Cân nhắc SGLT2i hoặc GLP-1 RA để bảo vệ tim mạch.':'Kiểm soát tốt đường huyết, HA & lối sống.'}`, en:`SCORE2-Diabetes 10-year risk: ${r.toFixed(1)}%.`, emr:`SCORE2-Diabetes: ${r.toFixed(1)}% (${bVi}).` };
+      const ldl = r>=20?'Mục tiêu LDL-C <1,4 mmol/L (<55 mg/dL) và giảm ≥50% so với nền.'
+        : r>=10?'Mục tiêu LDL-C <1,8 mmol/L (<70 mg/dL) và giảm ≥50% so với nền.'
+        : r>=5?'Mục tiêu LDL-C <2,6 mmol/L (<100 mg/dL).'
+        : 'ESC 2023 không đặt mục tiêu LDL-C riêng cho dải thấp này, nên app không bịa một con số; quyết định theo LDL-C thực tế và yếu tố đi kèm.';
+      return { val:r.toFixed(1)+'%', unit:'10 năm', lv, bVi, vi:`${ldl} Bốn vùng hiệu chuẩn là của châu Âu và không có vùng Việt Nam, nên phần trăm tuyệt đối chỉ để tham khảo.`, en:`SCORE2-Diabetes 10-year risk: ${r.toFixed(1)}%.`, emr:`SCORE2-Diabetes: ${r.toFixed(1)}% (${bVi}).` };
     }
   },
   {
@@ -1213,7 +1283,7 @@ const OLD_CALCULATORS = [
     vi: 'BMI (Chuẩn Châu Á – IDI & WPRO) & Diện tích da (BSA)',
     en: 'Asian BMI, Mosteller BSA & Ideal Body Weight',
     sub: 'Phân loại thừa cân/béo phì phù hợp thể trạng người Việt Nam kèm BSA và cân nặng lý tưởng.',
-    guide: 'IDI & WPRO / Mosteller',
+    guide: 'Asia-Pacific (IDI/WPRO) 2000 · Mosteller',
     kw: 'bmi bsa ibw can nang chieu cao beo phi dien tich da',
     inputs: [
       { k:'wt', t:'num', vi:'Cân nặng', en:'Weight', u:'kg' },
@@ -1229,18 +1299,23 @@ const OLD_CALCULATORS = [
       else if (bmi>=30){lv='very-high';bVi='Béo phì độ II (≥30)';}
       else if (bmi>=25){lv='high';bVi='Béo phì độ I (25–29.9)';}
       else if (bmi>=23){lv='moderate';bVi='Thừa cân (23–24.9)';}
-      return { val:bmi.toFixed(1), unit:'kg/m²', lv, bVi, vi:`Phân loại Châu Á (IDI & WPRO): ${bVi}.`, en:`BMI = ${bmi.toFixed(1)} kg/m² | BSA = ${bsa.toFixed(2)} m² | IBW = ${ibw.toFixed(1)} kg.`, extra:`<strong>Diện tích da (BSA):</strong> ${bsa.toFixed(2)} m² &nbsp;|&nbsp; <strong>Cân nặng lý tưởng (IBW):</strong> ${ibw.toFixed(1)} kg`, emr:`BMI: ${bmi.toFixed(1)} kg/m2 (${bVi}); BSA: ${bsa.toFixed(2)} m2.` };
+      const intl = bmi<18.5?'gầy (<18,5)':bmi<25?'bình thường (18,5–24,9)':bmi<30?'thừa cân (25–29,9)':'béo phì (≥30)';
+      return { val:bmi.toFixed(1), unit:'kg/m²', lv, bVi, vi:`Châu Á – Thái Bình Dương (IDI/WPRO 2000, ngưỡng 23/25/30): ${bVi}. Song song đó, phân loại quốc tế (ngưỡng 25/30) gọi cùng con số này là ${intl} — hai hệ vẫn cùng tồn tại trong hồ sơ và nghiên cứu, nên ghi rõ hệ bạn dùng. BMI không nhìn thấy mỡ nội tạng: vòng eo vẫn cần đo riêng, nhất là khi BMI quanh 23.`,  en:`BMI = ${bmi.toFixed(1)} kg/m² | BSA = ${bsa.toFixed(2)} m² | IBW = ${ibw.toFixed(1)} kg.`, extra:`<strong>Diện tích da (BSA):</strong> ${bsa.toFixed(2)} m² &nbsp;|&nbsp; <strong>Cân nặng lý tưởng (IBW):</strong> ${ibw.toFixed(1)} kg`, emr:`BMI: ${bmi.toFixed(1)} kg/m2 (${bVi}); BSA: ${bsa.toFixed(2)} m2.` };
     }
   },
   {
     id: 'glucose', spec: 'endo', short: 'Đường huyết & HbA1c ↔ eAG',
     vi: 'Chuyển đổi Đường huyết & HbA1c ↔ eAG',
     en: 'Glucose Converter & Estimated Average Glucose',
-    sub: 'Quy đổi nhanh mmol/L ↔ mg/dL và ước tính đường huyết trung bình 3 tháng theo ADA 2026.',
-    guide: 'ADA 2026',
-    kw: 'glucose duong huyet hba1c eag mmol mgdl dai thao duong ha duong huyet dot quy',
+    sub: 'Quy đổi mmol/L ↔ mg/dL và đọc HbA1c theo bối cảnh ADA 2026, vì cùng một số mang hai nghĩa.',
+    guide: 'ADA 2026 · ADAG 2008',
+    kw: 'glucose duong huyet hba1c eag mmol mgdl dai thao duong ha duong huyet dot quy tien dai thao duong',
     requireAny: [['glu','a1c']],
     inputs: [
+      { k:'ctx', t:'radio', vi:'Bối cảnh', en:'Context', opts:[
+        {v:'undx',l:'Chưa chẩn đoán đái tháo đường (sàng lọc / chẩn đoán)'},
+        {v:'dm',l:'Đã có đái tháo đường (mục tiêu cá thể hóa)'},
+        {v:'acute',l:'Cấp cứu — nghi đột quỵ, lơ mơ, bệnh cấp'}] },
       { k:'glu', t:'num', opt:true, vi:'Đường huyết (Glucose)', en:'Blood Glucose', ut:{si:'mmol/L',cv:'mg/dL',f:18.018} },
       { k:'a1c', t:'num', opt:true, vi:'HbA1c (%)', en:'HbA1c (%)', u:'%' }
     ],
@@ -1249,17 +1324,26 @@ const OLD_CALCULATORS = [
       const g = hasG ? +s.glu : null, a = hasA ? +s.a1c : null;
       const eagM = hasA ? 1.59*a - 2.59 : null, eagMg = hasA ? 28.7*a - 46.7 : null;
       const warnings = [];
-      if (hasG && g < 3.9) warnings.push(`Đường huyết ${g.toFixed(1)} mmol/L (${Math.round(g*18.018)} mg/dL) là hạ đường huyết${g<3.0?' nặng về mặt sinh hóa (< 3,0 mmol/L)':''}. Trong bệnh cảnh nghi đột quỵ, hạ đường huyết là giả đột quỵ phải loại trừ và xử trí trước, rồi chấm lại thần kinh.`);
+      /* Hạ đường huyết ADA: mức 1 là <3,9 và ≥3,0, mức 2 là <3,0 mmol/L,
+         mức 3 là biến cố nặng cần người khác hỗ trợ bất kể con số. */
+      if (hasG && g < 3.9) warnings.push(`Đường huyết ${g.toFixed(1)} mmol/L (${Math.round(g*18.018)} mg/dL) là hạ đường huyết ${g<3.0?'mức 2 (<3,0 mmol/L)':'mức 1 (3,0–<3,9 mmol/L)'}. Mức 3 là biến cố nặng cần người khác hỗ trợ, bất kể con số đo được. Trong bệnh cảnh nghi đột quỵ, đây là giả đột quỵ phải xử trí trước rồi chấm lại thần kinh.`);
       const parts = [];
       if (hasG) parts.push(`Đường huyết ${g.toFixed(1)} mmol/L = ${Math.round(g*18.018)} mg/dL.`);
-      if (hasA) parts.push(`HbA1c ${a.toFixed(1)}% tương đương đường huyết trung bình ước tính (eAG) ${eagM.toFixed(1)} mmol/L (${Math.round(eagMg)} mg/dL) trong khoảng 3 tháng.`);
+      if (hasA) {
+        parts.push(`HbA1c ${a.toFixed(1)}% tương đương glucose trung bình ước tính (eAG) ${eagM.toFixed(1)} mmol/L (${Math.round(eagMg)} mg/dL).`);
+        if (s.ctx === 'undx') parts.push(a < 5.7 ? 'Dưới 5,7%: chưa vào vùng tiền đái tháo đường của ADA 2026, nhưng một HbA1c không loại trừ rối loạn glucose đói hay sau ăn.'
+          : a < 6.5 ? '5,7–6,4% là vùng tiền đái tháo đường theo ADA 2026.'
+          : 'Từ 6,5% là vùng chẩn đoán đái tháo đường, nhưng chẩn đoán cần hai kết quả bất thường xác nhận (cùng mẫu hai xét nghiệm khác nhau, hoặc hai mẫu) trừ khi có triệu chứng tăng glucose rõ kèm glucose bất kỳ ≥11,1 mmol/L. Một HbA1c đơn độc chưa đủ.');
+        else if (s.ctx === 'dm') parts.push('Mục tiêu HbA1c cá thể hóa theo ADA 2026: dưới 7% cho nhiều người lớn, dưới 6,5% nếu đạt được mà không hạ đường huyết đáng kể hay gánh nặng điều trị quá mức, và dưới 8% khi suy yếu, nhiều bệnh đồng mắc hay kỳ vọng sống hạn chế. App không tô màu theo một mốc chung vì mốc đúng phụ thuộc người này.');
+        else parts.push('Trong bệnh cấp, HbA1c giúp biết tăng glucose là mạn hay mới, nhưng không quyết định xử trí cấp cứu; thiếu máu, truyền máu và suy thận đều làm nó lệch.');
+        parts.push('eAG là hồi quy ADAG trên quần thể, dao động đáng kể giữa các cá nhân.');
+      }
       if (!hasA) return { val:g.toFixed(1), unit:`mmol/L (${Math.round(g*18.018)} mg/dL)`,
-        lv: g<3.9?'very-high':g>11.1?'high':'info', bVi: g<3.9?'Hạ đường huyết':'Đường huyết',
+        lv: g<3.9?'very-high':'info', bVi: g<3.0?'Hạ đường huyết mức 2':g<3.9?'Hạ đường huyết mức 1':'Đường huyết',
         vi: parts.join(' '), warnings, en:`Glucose ${g.toFixed(1)} mmol/L.`, emr:`Glucose: ${g.toFixed(1)} mmol/L (${Math.round(g*18.018)} mg/dL).` };
       return { val:eagM.toFixed(1)+' mmol/L', unit:`eAG (${Math.round(eagMg)} mg/dL)`,
-        lv: (hasG&&g<3.9)?'very-high':a<6.5?'low':a<=7.5?'moderate':'high', bVi:`HbA1c ${a.toFixed(1)}%`,
-        vi: parts.join(' ') + ' eAG là ước tính từ hồi quy ADAG, dao động đáng kể giữa các cá nhân và sai lệch khi có thiếu máu, bệnh hemoglobin hoặc suy thận.',
-        warnings, en:`eAG ${eagM.toFixed(1)} mmol/L.`,
+        lv: (hasG&&g<3.9)?'very-high':'info', bVi:`HbA1c ${a.toFixed(1)}%`,
+        vi: parts.join(' '), warnings, en:`eAG ${eagM.toFixed(1)} mmol/L.`,
         emr:`${hasG?`Glucose: ${g.toFixed(1)} mmol/L; `:''}HbA1c ${a}% (eAG ${eagM.toFixed(1)} mmol/L).` };
     }
   },
@@ -1268,7 +1352,7 @@ const OLD_CALCULATORS = [
     vi: 'Natri hiệu chỉnh theo Đường huyết (Katz & Hillier)',
     en: 'Corrected Sodium in Hyperglycemia',
     sub: 'Tính nồng độ Natri thực trong nhiễm toan ceton (DKA) và tăng áp lực thẩm thấu (HHS).',
-    guide: 'ADA DKA/HHS 2024/2026',
+    guide: 'Katz 1973 · Hillier 1999',
     kw: 'natri hieu chinh sodium katz hillier dka hhs tang duong huyet',
     inputs: [
       { k:'na', t:'num', vi:'Natri máu đo được (Na⁺)', en:'Measured Sodium', u:'mmol/L' },
@@ -1277,16 +1361,16 @@ const OLD_CALCULATORS = [
     calc: (s) => {
       const na = +s.na, g = +s.glu, d = Math.max(0,(g-5.55)/5.55);
       const kz = na+1.6*d, hl = na+2.4*d, useH = g>22.2, main = useH?hl:kz;
-      return { val:main.toFixed(1), unit:'mmol/L', lv:(main<135||main>145)?'high':'low', bVi:useH?'Ưu tiên Hillier (Glu >22.2)':'Công thức Katz', vi:`Katz (+1.6): ${kz.toFixed(1)} mmol/L | Hillier (+2.4): ${hl.toFixed(1)} mmol/L. Dùng Na⁺ hiệu chỉnh để chọn dịch truyền NaCl 0.9% hay 0.45%.`, en:`Corrected Na⁺: ${kz.toFixed(1)} (Katz) / ${hl.toFixed(1)} (Hillier) mmol/L.`, emr:`Na+ hiệu chỉnh: ${main.toFixed(1)} mmol/L (Katz ${kz.toFixed(1)}, Hillier ${hl.toFixed(1)}).` };
+      return { val:main.toFixed(1), unit:'mmol/L', lv:(main<135||main>145)?'high':'low', bVi:useH?'Ưu tiên Hillier (Glu >22.2)':'Công thức Katz', vi:`Katz (+1.6): ${kz.toFixed(1)} mmol/L | Hillier (+2.4): ${hl.toFixed(1)} mmol/L. Số này giúp hiểu trương lực; app không chọn loại dịch hay tốc độ truyền, vì quyết định đó cần huyết động, thẩm thấu, kali, toan kiềm và diễn biến.`, en:`Corrected Na⁺: ${kz.toFixed(1)} (Katz) / ${hl.toFixed(1)} (Hillier) mmol/L.`, emr:`Na+ hiệu chỉnh: ${main.toFixed(1)} mmol/L (Katz ${kz.toFixed(1)}, Hillier ${hl.toFixed(1)}).` };
     }
   },
   {
     id: 'osm_ag', spec: 'endo', short: 'Áp lực thẩm thấu & Anion Gap',
     vi: 'Áp lực thẩm thấu máu & Khoảng trống Anion hiệu chỉnh',
     en: 'Serum Osmolality & Albumin-Corrected Anion Gap',
-    sub: 'Áp lực thẩm thấu hiệu quả (mốc HHS) tách khỏi toàn phần có urea, kèm anion gap hiệu chỉnh albumin.',
-    guide: 'ADA / ICU',
-    kw: 'osmolality ap luc tham thau anion gap dka hhs toan chuyen hoa',
+    sub: 'Tăng thẩm thấu theo ADA/EASD 2024: hiệu quả >300 hoặc toàn phần >320 mOsm/kg.',
+    guide: 'ADA/EASD 2024 · ADA 2026',
+    kw: 'osmolality ap luc tham thau anion gap dka hhs toan chuyen hoa ceton beta hydroxybutyrate',
     inputs: [
       { k:'na', t:'num', vi:'Natri (Na⁺)', en:'Sodium', u:'mmol/L' },
       { k:'cl', t:'num', vi:'Clo (Cl⁻)', en:'Chloride', u:'mmol/L' },
@@ -1300,20 +1384,29 @@ const OLD_CALCULATORS = [
       const osm = eff + (+s.urea);              // toàn phần
       const ag = (+s.na)-(+s.cl)-(+s.hco3);
       const cag = ag + 0.25*(40-(+s.alb));
-      const lv = (eff>320||cag>16)?'very-high':(cag>12||eff>295)?'moderate':'low';
-      return { val:Math.round(eff)+' mOsm', unit:`hiệu quả · cAG ${cag.toFixed(1)}`, lv,
-        bVi:eff>320?'Áp lực thẩm thấu hiệu quả > 320':cag>12?'Tăng anion gap (>12)':'Không tăng rõ',
-        vi:`Hiệu quả (2Na + glucose) = ${eff.toFixed(1)} mOsm/kg — đây là con số so với mốc HHS 320. Toàn phần cộng thêm urea = ${osm.toFixed(1)}; urea qua màng tự do nên suy thận có thể đẩy số toàn phần qua 320 trong khi trương lực chưa tới đó. Anion gap đo ${ag.toFixed(1)}, hiệu chỉnh albumin ${cag.toFixed(1)} mmol/L (khoảng tham chiếu phụ thuộc máy xét nghiệm).`,
+      /* ADA/EASD 2024: tăng thẩm thấu là hiệu quả >300 HOẶC toàn phần >320.
+         Bản trước gắn cờ ở hiệu quả >320, tức bỏ sót cả dải 300–320. */
+      const hyper = eff > 300 || osm > 320;
+      const why = eff > 300 && osm > 320 ? 'cả hiệu quả >300 lẫn toàn phần >320'
+        : eff > 300 ? 'hiệu quả >300 mOsm/kg' : 'toàn phần >320 mOsm/kg';
+      return { val:Math.round(eff)+' mOsm', unit:`hiệu quả · toàn phần ${Math.round(osm)}`,
+        lv: hyper?'very-high':cag>16?'high':'info',
+        bVi: hyper?'Đạt tiêu chí thẩm thấu của HHS':'Chưa đạt tiêu chí thẩm thấu của HHS',
+        vi:`Hiệu quả (2Na + glucose) = ${eff.toFixed(1)} mOsm/kg, toàn phần cộng urea = ${osm.toFixed(1)}. `
+          + (hyper ? `Đạt tiêu chí thẩm thấu của HHS theo ADA/EASD 2024 (${why}). Đó mới là một mảnh của chẩn đoán, không phải chẩn đoán HHS.`
+                   : 'Chưa đạt tiêu chí thẩm thấu (hiệu quả >300 hoặc toàn phần >320).')
+          + ` Anion gap đo ${ag.toFixed(1)}, hiệu chỉnh albumin ${cag.toFixed(1)} mmol/L (khoảng tham chiếu phụ thuộc máy xét nghiệm); anion gap không còn là tiêu chí hàng đầu của DKA, nên app không chẩn đoán DKA hay HHS từ hai con số này.`,
+        extra: '<strong>Tiêu chí ADA/EASD 2024 (Umpierrez).</strong> DKA: glucose ≥11,1 mmol/L hoặc tiền sử đái tháo đường, kèm β-hydroxybutyrate ≥3,0 mmol/L hoặc ceton niệu ≥2+, và pH &lt;7,3 và/hoặc HCO₃⁻ &lt;18 mmol/L. HHS: glucose ≥33,3 mmol/L, thẩm thấu hiệu quả &gt;300 hoặc toàn phần &gt;320 mOsm/kg, β-hydroxybutyrate &lt;3,0, pH ≥7,3 và HCO₃⁻ ≥15 mmol/L. Hai hội chứng chồng lấp được: thể hỗn hợp DKA–HHS không hiếm, và ceton máu cùng khí máu mới phân được.',
         en:`Effective osmolality ${eff.toFixed(1)}, total ${osm.toFixed(1)} mOsm/kg; corrected AG ${cag.toFixed(1)}.`,
-        emr:`ALTT hiệu quả: ${eff.toFixed(1)} mOsm/kg (toàn phần ${osm.toFixed(1)}); anion gap hiệu chỉnh: ${cag.toFixed(1)} mmol/L.` };
+        emr:`ALTT hiệu quả: ${eff.toFixed(1)} mOsm/kg (toàn phần ${osm.toFixed(1)}; ${hyper?'đạt':'chưa đạt'} tiêu chí thẩm thấu HHS); anion gap hiệu chỉnh: ${cag.toFixed(1)} mmol/L.` };
     }
   },
   {
     id: 'corr_ca', spec: 'endo', short: 'Canxi hiệu chỉnh (Albumin)',
     vi: 'Canxi hiệu chỉnh theo Albumin máu',
     en: 'Corrected Calcium for Hypoalbuminemia',
-    sub: 'Tính nồng độ Canxi toàn phần thực khi bệnh nhân giảm Albumin máu.',
-    guide: 'Endocrine Society',
+    sub: 'Công cụ học và đối chiếu số cũ. IOF/IFCC/EFLM 2026 khuyên không báo canxi hiệu chỉnh thường quy.',
+    guide: 'Payne 1973 · IOF/IFCC/EFLM 2026',
     kw: 'canxi calcium albumin ha canxi tang canxi',
     inputs: [
       { k:'ca', t:'num', vi:'Canxi toàn phần đo được', en:'Measured Total Ca', ut:{si:'mmol/L',cv:'mg/dL',f:4.0} },
@@ -1321,9 +1414,9 @@ const OLD_CALCULATORS = [
     ],
     calc: (s) => {
       const cca = (+s.ca) + 0.02*(40-(+s.alb));
-      const lv = (cca<2.15||cca>2.6)?'high':'low';
-      const bVi = cca<2.15?'Hạ Canxi máu':cca>2.6?'Tăng Canxi máu':'Bình thường (2.15–2.60)';
-      return { val:cca.toFixed(2), unit:`mmol/L (${(cca*4).toFixed(1)} mg/dL)`, lv, bVi, vi:`Canxi hiệu chỉnh = ${cca.toFixed(2)} mmol/L (${(cca*4).toFixed(1)} mg/dL). Nên đo trực tiếp Ca²⁺ ion hóa nếu nghi ngờ rối loạn nặng.`, en:`Corrected Ca = ${cca.toFixed(2)} mmol/L.`, emr:`Canxi hiệu chỉnh: ${cca.toFixed(2)} mmol/L (${bVi}).` };
+      return { val:cca.toFixed(2), unit:`mmol/L (${(cca*4).toFixed(1)} mg/dL)`, lv:'info', bVi:'Số hiệu chỉnh — không chẩn đoán',
+        vi:`Payne cho ${cca.toFixed(2)} mmol/L, nhưng app cố ý không gọi đó là hạ hay tăng canxi: IOF/IFCC/EFLM 2026 khuyên không báo canxi hiệu chỉnh thường quy, vì công thức sai lệch đúng ở những người ta hay dùng nó nhất (bệnh thận mạn, bệnh nặng, rối loạn pH, paraprotein). Khi quyết định phụ thuộc vào canxi, hãy đo canxi ion hóa; canxi toàn phần đo được là ${(+s.ca).toFixed(2)} mmol/L với albumin ${fmtNum(+s.alb)} g/L.`,
+        en:`Payne-corrected Ca = ${cca.toFixed(2)} mmol/L (not a diagnosis).`, emr:`Canxi toàn phần ${(+s.ca).toFixed(2)} mmol/L, albumin ${fmtNum(+s.alb)} g/L; số hiệu chỉnh Payne ${cca.toFixed(2)} (chỉ đối chiếu).` };
     }
   },
   {
@@ -1331,7 +1424,7 @@ const OLD_CALCULATORS = [
     vi: 'Burch-Wartofsky (BWPS) — Cơn bão giáp',
     en: 'Burch-Wartofsky Point Scale for Thyroid Storm',
     sub: 'Chẩn đoán sớm cơn bão giáp (≥45: rất gợi ý bão giáp; 25–44: dọa bão giáp).',
-    guide: 'ATA Guidelines',
+    guide: 'Burch-Wartofsky 1993 · ATA cường giáp 2016',
     kw: 'burch wartofsky bwps bao giap cuong giap thyroid storm',
     inputs: [
       { k:'temp', t:'select', vi:'Nhiệt độ cơ thể', en:'Temperature (°C)', opts:[{v:'0',l:'< 37.2°C (0đ)'},{v:'5',l:'37.2–37.7°C (+5đ)'},{v:'10',l:'37.8–38.2°C (+10đ)'},{v:'15',l:'38.3–38.8°C (+15đ)'},{v:'20',l:'38.9–39.3°C (+20đ)'},{v:'25',l:'39.4–39.9°C (+25đ)'},{v:'30',l:'≥ 40.0°C (+30đ)'}] },
@@ -1346,20 +1439,20 @@ const OLD_CALCULATORS = [
       const sc = (+s.temp)+(+s.cns)+(+s.gi)+(+s.hr)+(+s.hf)+(s.af?10:0)+(s.pr?10:0);
       const lv = sc>=45?'very-high':sc>=25?'high':'low';
       const bVi = sc>=45?'Cơn bão giáp (≥45)':sc>=25?'Dọa bão giáp (25–44)':'Ít khả năng (<25)';
-      return { val:sc, unit:'điểm', lv, bVi, vi:sc>=45?'Cấp cứu nội tiết! Khởi trị PTU/Methimazole, Iod (sau 1h), Chẹn beta, Corticoid & hồi sức.':sc>=25?'Dọa bão giáp — nhập viện theo dõi sát và cân nhắc điều trị tích cực sớm.':'Ít khả năng cơn bão giáp.', en:`BWPS = ${sc} pts.`, emr:`Burch-Wartofsky: ${sc} điểm (${bVi}).` };
+      return { val:sc, unit:'điểm', lv, bVi, vi:(sc>=45?'Rất gợi ý cơn bão giáp — đây là cấp cứu nội tiết, xử trí theo phác đồ cơ sở và hội chẩn ngay.':sc>=25?'Vùng dọa bão giáp: nhiễm khuẩn hay bệnh nặng khác cũng chấm được tới đây, nên bệnh cảnh và chức năng giáp mới quyết định.':'Ít khả năng hơn, nhưng chẹn beta và hạ sốt có thể làm điểm thấp giả.')+' Bảng nhiệt độ là của Burch-Wartofsky gốc; ETA 2026 có biến thể khác và app không trộn hai bảng.', en:`BWPS = ${sc} pts.`, emr:`Burch-Wartofsky: ${sc} điểm (${bVi}).` };
     }
   },
   {
     id: 'findrisc', spec: 'endo', short: 'FINDRISC (Sàng lọc ĐTĐ)',
-    vi: 'FINDRISC — Sàng lọc Nguy cơ Đái tháo đường típ 2',
+    vi: 'FINDRISC sửa đổi châu Á — Sàng lọc Đái tháo đường típ 2',
     en: 'Finnish Diabetes Risk Score',
-    sub: 'Ước tính nguy cơ mắc ĐTĐ típ 2 trong 10 năm tại phòng khám ngoại trú.',
-    guide: 'IDF / Bộ Y tế VN',
+    sub: 'Ngưỡng BMI và vòng eo châu Á (ModAsian) làm mặc định cho Việt Nam. App không in phần trăm Phần Lan.',
+    guide: 'ModAsian FINDRISC',
     kw: 'findrisc sang loc dai thao duong tip 2 t2dm',
     inputs: [
       { k:'age', t:'select', vi:'Tuổi', en:'Age', opts:[{v:'0',l:'< 45 tuổi (0đ)'},{v:'2',l:'45–54 (+2đ)'},{v:'3',l:'55–64 (+3đ)'},{v:'4',l:'> 64 (+4đ)'}] },
-      { k:'bmi', t:'select', vi:'BMI', en:'BMI', opts:[{v:'0',l:'< 25 (0đ)'},{v:'1',l:'25–30 (+1đ)'},{v:'3',l:'> 30 (+3đ)'}] },
-      { k:'wst', t:'select', vi:'Vòng eo (Nam / Nữ)', en:'Waist', opts:[{v:'0',l:'Nam <94 | Nữ <80 cm (0đ)'},{v:'3',l:'Nam 94–102 | Nữ 80–88 cm (+3đ)'},{v:'4',l:'Nam >102 | Nữ >88 cm (+4đ)'}] },
+      { k:'bmi', t:'select', vi:'BMI', en:'BMI', opts:[{v:'0',l:'< 23 (0đ)'},{v:'1',l:'23 – <25 (+1đ)'},{v:'3',l:'≥ 25 (+3đ)'}] },
+      { k:'wst', t:'select', vi:'Vòng eo (Nam / Nữ)', en:'Waist', opts:[{v:'0',l:'Nam <82 | Nữ <72 cm (0đ)'},{v:'3',l:'Nam 82–90 | Nữ 72–80 cm (+3đ)'},{v:'4',l:'Nam >90 | Nữ >80 cm (+4đ)'}] },
       { k:'act', t:'radio', row2:true, vi:'Vận động ≥ 30 phút/ngày', en:'Daily activity ≥30m', opts:[{v:'0',l:'Có (0đ)'},{v:'2',l:'Không (+2đ)'}] },
       { k:'veg', t:'radio', row2:true, vi:'Ăn rau/trái cây hàng ngày', en:'Daily vegetables', opts:[{v:'0',l:'Có (0đ)'},{v:'1',l:'Không (+1đ)'}] },
       { k:'htn', t:'chk', pts:'+2', vi:'Đã từng dùng thuốc điều trị tăng huyết áp', en:'History of HTN meds' },
@@ -1368,68 +1461,111 @@ const OLD_CALCULATORS = [
     ],
     calc: (s) => {
       const sc = (+s.age)+(+s.bmi)+(+s.wst)+(+s.act)+(+s.veg)+(s.htn?2:0)+(s.glu?5:0)+(+s.fam);
-      const pct = sc<7?'1%':sc<=11?'4%':sc<=14?'17%':sc<=20?'33%':'50%';
       const lv = sc<12?'low':sc<=14?'moderate':sc<=20?'high':'very-high';
-      const bVi = sc<7?'Thấp (1%)':sc<=11?'Hơi tăng (4%)':sc<=14?'Trung bình (17%)':sc<=20?'Cao (33%)':'Rất cao (50%)';
-      return { val:sc, unit:`/ 26đ (${pct})`, lv, bVi, vi:sc>=15?'Nguy cơ cao — chỉ định làm Đường huyết đói / HbA1c / OGTT tầm soát ngay.':'Duy trì cân nặng hợp lý và vận động đều đặn.', en:`FINDRISC = ${sc}/26 (10-yr risk ~${pct}).`, emr:`FINDRISC: ${sc}/26 điểm (Nguy cơ ĐTĐ 10 năm: ${bVi}).` };
+      const bVi = sc<7?'Dải điểm thấp (<7)':sc<=11?'Hơi tăng (7–11)':sc<=14?'Trung bình (12–14)':sc<=20?'Cao (15–20)':'Rất cao (>20)';
+      const bmiRisk = s.bmi !== '0';
+      return { val:sc, unit:'/ 26 điểm', lv, bVi,
+        vi:(sc>=15?'Dải điểm cao: xét nghiệm glucose đói, HbA1c hoặc OGTT là bước tiếp hợp lý.':bmiRisk?'BMI từ 23 kèm yếu tố nguy cơ đã đủ lý do xét nghiệm theo ADA — không cần chờ tới 15 điểm mới xét nghiệm người này.':'Điểm sàng lọc thấp hơn không loại trừ đái tháo đường, nhất là khi có triệu chứng hay tiền sử thai kỳ đáng chú ý.')
+          +' App bỏ phần trăm mười năm của quần thể Phần Lan: ngưỡng đã đổi sang châu Á thì phần trăm cũ không còn thuộc về thang này nữa.',
+        en:`ModAsian FINDRISC = ${sc}/26.`, emr:`FINDRISC (ModAsian): ${sc}/26 điểm (${bVi}).` };
     }
   },
   {
     id: 'lt4', spec: 'endo', short: 'Liều Levothyroxine (Suy giáp)',
-    vi: 'Tính liều Levothyroxine (LT4) theo cân nặng',
-    en: 'Weight-Based Levothyroxine Dosing',
-    sub: 'Ước tính liều thay thế (1.6 mcg/kg/ngày) và điều chỉnh an toàn cho người cao tuổi/bệnh mạch vành.',
-    guide: 'ATA Hypothyroidism',
-    kw: 'levothyroxine lt4 suy giap hypothyroidism lieu thuoc',
+    vi: 'Levothyroxine (LT4) theo tình huống',
+    en: 'Levothyroxine Dosing by Situation',
+    sub: 'Cân nặng chỉ quyết định liều ở một nhánh. Thai kỳ là ba tình huống khác nhau, không phải một hệ số nhân.',
+    guide: 'ATA 2014 · ETA 2025 · ATA thai kỳ 2026',
+    kw: 'levothyroxine lt4 suy giap hypothyroidism lieu thuoc thai ky mang thai tsh',
     inputs: [
-      { k:'wt', t:'num', vi:'Cân nặng (hoặc cân nặng lý tưởng nếu béo phì)', en:'Weight', u:'kg' },
-      { k:'rk', t:'radio', vi:'Nhóm đối tượng', en:'Patient Profile', opts:[
+      { k:'rk', t:'radio', vi:'Tình huống', en:'Situation', opts:[
         {v:'std',l:'Người lớn < 65 tuổi, không bệnh mạch vành'},
-        {v:'eld',l:'Người ≥ 65 tuổi hoặc có bệnh mạch vành (CAD)'},
-        {v:'prg',l:'Phụ nữ mang thai (nhu cầu tăng ~25%)'}
-      ]}
+        {v:'eld',l:'Tuổi ≥ 65, không bệnh mạch vành rõ'},
+        {v:'cad',l:'Có bệnh mạch vành / nguy cơ tim mạch đáng kể'},
+        {v:'prg',l:'Thai kỳ (app chỉ hướng dẫn, không tự tính liều)'}
+      ]},
+      { k:'prg', t:'radio', show:s=>s.rk==='prg', vi:'Tình huống thai kỳ', en:'Pregnancy situation', opts:[
+        {v:'on',l:'Đã dùng levothyroxine từ trước khi có thai'},
+        {v:'new',l:'Mới chẩn đoán suy giáp rõ trong thai kỳ'},
+        {v:'sub',l:'Suy giáp dưới lâm sàng trong thai kỳ'}
+      ]},
+      { k:'wt', t:'num', show:s=>!!s.rk && s.rk!=='prg', vi:'Cân nặng (hoặc cân nặng lý tưởng nếu béo phì)', en:'Weight', u:'kg' }
     ],
     calc: (s) => {
+      if (s.rk === 'prg') {
+        /* Nhánh thai cố ý không có con số: ba tình huống cần ba cách xử trí
+           và TSH theo tam cá nguyệt, một công thức cân nặng sẽ giả vờ
+           chính xác ở đúng chỗ nguy hiểm nhất. */
+        const m = {
+          on:'Người đã dùng levothyroxine thường cần tăng liều khoảng 20–30% ngay khi thử thai dương tính (ATA thai kỳ 2026), tính từ liều trước thai chứ không từ cân nặng hiện tại, rồi kiểm tra TSH sớm và đều trong thai kỳ. Đừng chờ tới lịch khám thường quy mới tăng.',
+          new:'Suy giáp rõ mới chẩn đoán trong thai kỳ cần điều trị đầy đủ và nhanh, với liều theo cân nặng cùng TSH đích theo tam cá nguyệt và theo dõi sát. Đây là quyết định của bác sĩ nội tiết/sản khoa, app không tự ra liều khởi đầu.',
+          sub:'Suy giáp dưới lâm sàng trong thai kỳ: quyết định điều trị phụ thuộc TSH, kháng thể TPO và tiền sử sản khoa, và các hội vẫn không hoàn toàn thống nhất. App không suy liều từ cân nặng cho tình huống này.'
+        }[s.prg];
+        return { val:'Không tự tính liều', unit:'thai kỳ', lv:'info', bVi:'Hướng dẫn theo tình huống',
+          vi:m+' Bản trước nhân 1,25 cho mọi thai kỳ; hệ số đó đã bị bỏ vì nó sai ở cả ba nhánh theo ba cách khác nhau.',
+          en:'Pregnancy: situation-specific guidance, no automatic dose.', emr:'Levothyroxine trong thai kỳ: xử trí theo tình huống, app không tự tính liều.' };
+      }
       const full = Math.round(((+s.wt)*1.6)/12.5)*12.5;
-      if (s.rk === 'eld') return { val:'12.5–25', unit:'mcg/ngày', lv:'moderate', bVi:'Khởi liều thấp', vi:`Khởi đầu 12.5–25 mcg/ngày, tăng dần mỗi 4–6 tuần theo TSH để tránh đau thắt ngực/loạn nhịp (liều đích ước tính ~${full} mcg/ngày).`, en:`Start low (12.5–25 mcg/day); est. full dose ~${full} mcg/day.`, emr:`Levothyroxine: Khởi đầu 12.5–25 mcg/ngày (Người cao tuổi/CAD).` };
-      const v = s.rk==='prg'?Math.round((full*1.25)/12.5)*12.5:full;
-      return { val:v, unit:'mcg/ngày', lv:'low', bVi:s.rk==='prg'?'Liều thai kỳ':'Liều chuẩn (1.6 mcg/kg)', vi:`Uống 1 lần lúc đói (trước ăn sáng 30–60 phút). Kiểm tra lại TSH sau 6–8 tuần.`, en:`Estimated LT4 dose: ${v} mcg/day.`, emr:`Levothyroxine ước tính: ${v} mcg/ngày.` };
+      if (s.rk === 'cad') return { val:'12.5–25', unit:'mcg/ngày khởi đầu', lv:'moderate', bVi:'Bệnh mạch vành — khởi thấp',
+        vi:`Khởi 12,5–25 mcg/ngày rồi tăng chậm theo TSH và triệu chứng tim mạch, để tránh đau thắt ngực hay loạn nhịp. Liều đầy đủ theo cân nặng ước tính ~${full} mcg/ngày, nhưng nhiều người không cần tới đó. TSH kiểm tra lại sau 6 tuần mỗi lần đổi liều (ETA 2025).`,
+        en:`Start 12.5-25 mcg/day; weight-based full dose ~${full} mcg/day.`, emr:`Levothyroxine: khởi 12,5–25 mcg/ngày (bệnh mạch vành), TSH sau 6 tuần.` };
+      if (s.rk === 'eld') return { val:'~'+full, unit:'mcg/ngày (liều đầy đủ ước tính)', lv:'moderate', bVi:'Tuổi ≥65 — khởi thấp hơn liều đầy đủ',
+        vi:`Tuổi ≥65 không tự động cùng liều khởi đầu với bệnh mạch vành: thường khởi thấp hơn liều đầy đủ ước tính (~${full} mcg/ngày) rồi tăng theo TSH, cân nhắc suy yếu, cân nặng thật và bệnh đồng mắc. Nhu cầu theo kg giảm theo tuổi, nên liều đầy đủ theo cân nặng hay là trần hơn là đích. TSH sau 6 tuần (ETA 2025).`,
+        en:`Estimated full dose ~${full} mcg/day; start lower.`, emr:`Levothyroxine: liều đầy đủ ước tính ~${full} mcg/ngày, khởi thấp hơn (tuổi ≥65), TSH sau 6 tuần.` };
+      return { val:full, unit:'mcg/ngày', lv:'low', bVi:'Liều đầy đủ ~1,6 mcg/kg',
+        vi:'Uống một lần lúc đói, tách khỏi sắt, canxi và cà phê. Kiểm tra lại TSH sau 6 tuần (ETA 2025) — sớm hơn thì TSH chưa ổn định và dễ chỉnh quá tay.',
+        en:`Estimated LT4 dose: ${full} mcg/day.`, emr:`Levothyroxine ước tính: ${full} mcg/ngày, TSH sau 6 tuần.` };
     }
   },
 
-  // ==================== IV. THẬN - TIẾT NIỆU (6) ====================
+  // ==================== IV. THẬN (7) ====================
   {
     id: 'egfr', spec: 'nephro', short: 'eGFR (CKD-EPI 2021)',
-    vi: 'eGFR — Mức lọc cầu thận (CKD-EPI 2021 & 2009)',
+    vi: 'eGFR — Mức lọc cầu thận (CKD-EPI 2021, có cystatin C)',
     en: 'CKD-EPI Creatinine Equation (2021 Race-Free)',
-    sub: 'Công thức chuẩn KDIGO 2024/2026 không phụ thuộc chủng tộc. Mặc định nhập Creatinine µmol/L.',
-    guide: 'KDIGO 2024/2026',
-    kw: 'egfr ckd-epi muc loc cau than creatinine than',
+    sub: 'CKD-EPI 2021 không chủng tộc; nhập thêm cystatin C thì số chính là bản creatinine–cystatin.',
+    guide: 'KDIGO 2024',
+    kw: 'egfr cystatin ckd-epi muc loc cau than creatinine than',
     inputs: [
       { k:'cr', t:'num', vi:'Creatinine huyết thanh', en:'Serum Creatinine', ut:{si:'µmol/L',cv:'mg/dL',f:1/88.4} },
       { k:'age', t:'num', vi:'Tuổi', en:'Age', u:'tuổi' },
-      { k:'sex', t:'radio', row2:true, vi:'Giới tính', en:'Sex', opts:[{v:'male',l:'Nam'},{v:'female',l:'Nữ'}] }
+      { k:'sex', t:'radio', row2:true, vi:'Giới tính', en:'Sex', opts:[{v:'male',l:'Nam'},{v:'female',l:'Nữ'}] },
+      { k:'cys', t:'num', opt:true, vi:'Cystatin C (tùy chọn)', en:'Cystatin C', u:'mg/L', r:{phys:[0.2,10]},
+        hint: 'Có cystatin C thì app lấy CKD-EPI 2021 creatinine–cystatin làm số chính, hữu ích khi khối cơ bất thường hoặc quyết định nằm sát một mốc.' }
     ],
     calc: (s) => {
       const scr = (+s.cr)/88.4, age = +s.age, fem = s.sex==='female';
       const k = fem?0.7:0.9;
       const e21 = Math.round(142 * Math.pow(Math.min(scr/k,1), fem?-0.241:-0.302) * Math.pow(Math.max(scr/k,1), -1.200) * Math.pow(0.9938, age) * (fem?1.012:1));
       const e09 = Math.round(141 * Math.pow(Math.min(scr/k,1), fem?-0.329:-0.411) * Math.pow(Math.max(scr/k,1), -1.209) * Math.pow(0.993, age) * (fem?1.018:1));
-      let g='G1 (Bình thường)', lv='low';
-      if (e21<15){g='G5 (Suy thận GĐ cuối)';lv='very-high';}
-      else if (e21<30){g='G4 (Giảm nặng)';lv='very-high';}
-      else if (e21<45){g='G3b (Giảm vừa–nặng)';lv='high';}
-      else if (e21<60){g='G3a (Giảm nhẹ–vừa)';lv='moderate';}
-      else if (e21<90){g='G2 (Giảm nhẹ)';lv='low';}
-      return { val:e21, unit:'mL/min/1.73m²', lv, bVi:g, vi:`Phân độ chức năng thận KDIGO: ${g}. Kết hợp uACR để phân tầng nguy cơ CKD.`, en:`CKD-EPI 2021: ${e21} | CKD-EPI 2009: ${e09} mL/min/1.73m².`, extra:`<strong>CKD-EPI 2021 (Chuẩn):</strong> ${e21} mL/min/1.73m²<br><strong>CKD-EPI 2009 (Đối chiếu):</strong> ${e09} mL/min/1.73m²`, derived:{ egfr: e21 }, emr:`eGFR (CKD-EPI 2021): ${e21} mL/min/1.73m2 (${g}).` };
+      /* CKD-EPI 2021 creatinine-cystatin (Inker 2021), SCr mg/dL, SCys mg/L */
+      let ecc = null;
+      if (s.cys != null) {
+        const scys = +s.cys, alpha = fem ? -0.219 : -0.144;
+        ecc = Math.round(135 * Math.pow(Math.min(scr/k,1), alpha) * Math.pow(Math.max(scr/k,1), -0.544)
+          * Math.pow(Math.min(scys/0.8,1), -0.323) * Math.pow(Math.max(scys/0.8,1), -0.778)
+          * Math.pow(0.9961, age) * (fem ? 0.963 : 1));
+      }
+      const main = ecc !== null ? ecc : e21;
+      let g='G1 (≥90)', lv='low';
+      if (main<15){g='G5 (<15)';lv='very-high';}
+      else if (main<30){g='G4 (15–29)';lv='very-high';}
+      else if (main<45){g='G3b (30–44)';lv='high';}
+      else if (main<60){g='G3a (45–59)';lv='moderate';}
+      else if (main<90){g='G2 (60–89)';lv='low';}
+      return { val:main, unit:'mL/min/1.73m²', lv, bVi:`Hạng GFR lần đo này: ${g}`,
+        vi:`${g} là hạng GFR của lần đo này, không phải chẩn đoán bệnh thận mạn: CKD cần bất thường kéo dài ít nhất ba tháng, và một eGFR trong bệnh cấp chủ yếu nói về hôm nay. ${ecc!==null?`Số chính là bản creatinine–cystatin (${ecc}), vì KDIGO 2024 ưu tiên nó khi độ chính xác đổi được quyết định; bản chỉ creatinine cho ${e21}.`:'Nhập cystatin C nếu khối cơ bất thường hoặc kết quả nằm sát một mốc quyết định.'} Kết hợp uACR mới phân tầng được nguy cơ.`,
+        en:`CKD-EPI 2021: ${e21}${ecc!==null?` | creatinine-cystatin: ${ecc}`:''} | CKD-EPI 2009: ${e09} mL/min/1.73m2.`,
+        extra:`<strong>CKD-EPI 2021 creatinine:</strong> ${e21} mL/min/1.73m²${ecc!==null?`<br><strong>CKD-EPI 2021 creatinine–cystatin (số chính):</strong> ${ecc} mL/min/1.73m²`:''}<br><strong>CKD-EPI 2009 (đối chiếu cũ):</strong> ${e09} mL/min/1.73m²`,
+        emr:`eGFR (CKD-EPI 2021${ecc!==null?' creatinine-cystatin':''}): ${main} mL/min/1.73m2 (hạng ${g} lần đo này).` };
     }
   },
   {
     id: 'crcl', spec: 'nephro', short: 'CrCl (Cockcroft-Gault)',
     vi: 'Độ thanh thải Creatinine — Cockcroft-Gault',
     en: 'Creatinine Clearance (Drug Dosing)',
-    sub: 'Tiêu chuẩn bắt buộc để hiệu chỉnh liều thuốc chống đông (NOACs) và kháng sinh thải qua thận.',
-    guide: 'Dược lâm sàng / ESC',
+    sub: 'Khi nhãn thuốc hoặc nghiên cứu gốc dùng Cockcroft–Gault. Không có luật chống đông chung suy từ con số này.',
+    guide: 'Cockcroft-Gault 1976 · FDA 2024',
     kw: 'crcl cockcroft gault chinh lieu thuoc noac khang sinh thanh thai',
     inputs: [
       { k:'age', t:'num', vi:'Tuổi', en:'Age', u:'tuổi' },
@@ -1442,16 +1578,16 @@ const OLD_CALCULATORS = [
       if (s.sex==='female') c *= 0.85;
       const v = Math.round(c);
       const lv = v<30?'very-high':v<50?'high':v<60?'moderate':'low';
-      const note = v<15?'Chống chỉ định hầu hết NOACs; chỉnh liều tối đa các thuốc thải qua thận.':v<30?'Chống chỉ định Dabigatran; thận trọng/giảm liều Rivaroxaban, Apixaban, Edoxaban và kháng sinh.':v<50?'Nhiều thuốc thải qua thận cần giảm liều ở mức này; tra từng thuốc, vì apixaban chẳng hạn giảm liều theo hai trong ba tiêu chí tuổi, cân nặng và creatinine chứ không theo CrCl đơn độc.':'Chưa phải bảo đảm liều chuẩn cho mọi thuốc — ngưỡng thay đổi theo thuốc, và cân nặng thực ở béo phì hay phù làm CrCl lệch.';
-      return { val:v, unit:'mL/phút', lv, bVi:v<50?'Rà soát liều thuốc thải qua thận':'Tra liều theo từng thuốc', vi:note, en:`CrCl (Cockcroft-Gault) = ${v} mL/min.`, emr:`CrCl (Cockcroft-Gault): ${v} mL/phút.` };
+      const note = 'Nhãn từng thuốc quyết định công thức và ngưỡng: có thuốc dùng CrCl Cockcroft–Gault, có thuốc dùng eGFR, và apixaban chẳng hạn giảm liều theo hai trong ba tiêu chí tuổi, cân nặng và creatinine chứ không theo CrCl đơn độc. FDA 2024 chấp nhận eGFR tuyệt đối (không chuẩn hóa 1,73 m²) trong nhiều bối cảnh chỉnh liều, nên đừng ép mọi thuốc qua con số này. Cân nặng thực ở béo phì hay phù làm CrCl lệch, và công thức hỏng khi creatinine chưa ổn định.';
+      return { val:v, unit:'mL/phút', lv, bVi:'Tra liều theo nhãn từng thuốc', vi:note, en:`CrCl (Cockcroft-Gault) = ${v} mL/min.`, emr:`CrCl (Cockcroft-Gault): ${v} mL/phút.` };
     }
   },
   {
     id: 'kdigo_ckd', spec: 'nephro', short: 'KDIGO Bệnh thận mạn (G–A)',
     vi: 'Phân giai đoạn & Ma trận Nguy cơ Bệnh thận mạn',
-    en: 'KDIGO CKD Staging & Risk Matrix (2024/2026)',
+    en: 'KDIGO CKD Staging & Risk Matrix (2024)',
     sub: 'Kết hợp eGFR và uACR (mg/mmol hoặc mg/g) để xác định mức nguy cơ trên ma trận màu KDIGO.',
-    guide: 'KDIGO 2024/2026',
+    guide: 'KDIGO 2024 · 2388/QĐ-BYT 2024',
     kw: 'kdigo ckd benh than man uacr albumin nieu ma tran',
     inputs: [
       { k:'egfr', t:'num', vi:'eGFR (CKD-EPI)', en:'eGFR', u:'mL/min' },
@@ -1466,7 +1602,10 @@ const OLD_CALCULATORS = [
       const r = mat[gi][ai];
       const lv = ['low','moderate','high','very-high'][r];
       const bVi = ['Nguy cơ thấp','Trung bình','Nguy cơ cao','Nguy cơ rất cao'][r];
-      const mon = ['Theo dõi 1 lần/năm (nếu có CKD).','Theo dõi 1 lần/năm; kiểm soát HA & cân nhắc RASi/SGLT2i.','Theo dõi 2 lần/năm; chỉ định RASi + SGLT2i bảo vệ thận.','Theo dõi 3–4+ lần/năm; hội chẩn chuyên khoa Thận học sớm.'][r];
+      /* Tần suất theo dõi tối thiểu mỗi năm của TỪNG Ô (KDIGO 2024), không
+         phải theo màu: cùng màu đỏ mà G3b-A3 và G5-A1 khác nhau. */
+      const freq = [['1','1','3'],['1','1','3'],['1','2','3'],['2','3','3'],['3','3','4+'],['4+','4+','4+']][gi][ai];
+      const mon = `Tần suất theo dõi tối thiểu của ô ${gl}A${ai+1} là ${freq} lần/năm (eGFR và uACR), tăng thêm khi đang đổi thuốc hay bệnh cấp. Thuốc ức chế hệ renin-angiotensin và SGLT2i được đánh giá theo điều kiện của từng người — huyết áp, kali, eGFR, albumin niệu, đái tháo đường, suy tim và chống chỉ định — chứ ô màu không tự chỉ định chúng.`;
       const gNames = ['G1 (≥90)','G2 (60–89)','G3a (45–59)','G3b (30–44)','G4 (15–29)','G5 (<15)'];
       const tbl = `<table class="kdigo-tbl"><tr><th>eGFR \\ uACR</th><th>A1 (&lt;3)</th><th>A2 (3–30)</th><th>A3 (&gt;30)</th></tr>` +
         mat.map((row,i)=>`<tr><th>${gNames[i]}</th>${row.map((c,j)=>`<td class="km-${c} ${i===gi&&j===ai?'km-active':''}">${i===gi&&j===ai?'●':''}</td>`).join('')}</tr>`).join('') + `</table>`;
@@ -1478,7 +1617,7 @@ const OLD_CALCULATORS = [
     vi: 'Phân giai đoạn Tổn thương thận cấp (KDIGO AKI)',
     en: 'KDIGO Acute Kidney Injury Staging',
     sub: 'Chẩn đoán và phân độ AKI (Độ 1, 2, 3) theo Creatinine và lưu lượng nước tiểu.',
-    guide: 'KDIGO AKI',
+    guide: 'KDIGO AKI 2012 (2026 còn dự thảo)',
     kw: 'kdigo aki ton thuong than cap suy than cap creatinine nuoc tieu',
     inputs: [
       { k:'base', t:'num', vi:'Creatinine nền dùng để so sánh', en:'Baseline Cr', ut:{si:'µmol/L',cv:'mg/dL',f:1/88.4} },
@@ -1522,7 +1661,7 @@ const OLD_CALCULATORS = [
     id: 'fena', spec: 'nephro', short: 'FENa (Phân suất thải Natri)',
     vi: 'Phân suất thải Natri (FENa)',
     en: 'Fractional Excretion of Sodium',
-    sub: 'Phân biệt AKI trước thận (<1%) với hoại tử ống thận cấp (>2%).',
+    sub: 'Thận đang giữ natri mạnh, trung gian hay không giữ được. Mô tả sinh lý, không chẩn đoán hoại tử ống thận.',
     guide: 'Nephrology',
     kw: 'fena phan suat thai natri aki truoc than tai than',
     inputs: [
@@ -1534,26 +1673,33 @@ const OLD_CALCULATORS = [
     calc: (s) => {
       const f = (((+s.una)*(+s.scr))/((+s.sna)*(+s.ucr)))*100;
       const lv = f<1?'moderate':f<=2?'info':'high';
-      const bVi = f<1?'<1%: AKI trước thận':f<=2?'1–2%: Trung gian':'>2%: Tổn thương tại thận (ATN)';
-      return { val:f.toFixed(2)+'%', unit:'FENa', lv, bVi, vi:`${bVi}. Nếu đang dùng lợi tiểu, FENa có thể tăng giả — cân nhắc dùng FEUrea.`, en:`FENa = ${f.toFixed(2)}%.`, emr:`FENa: ${f.toFixed(2)}% (${bVi}).` };
+      const bVi = f<1?'<1%: giữ natri mạnh':f<=2?'1–2%: trung gian':'>2%: không giữ được natri';
+      return { val:f.toFixed(2)+'%', unit:'FENa', lv, bVi, vi:`${bVi}. Giữ natri mạnh hợp với thiếu tưới máu nhưng cũng gặp ở suy tim mất bù thừa dịch, viêm cầu thận và tắc nghẽn sớm; không giữ được natri hợp với tổn thương ống nhưng lợi tiểu, bệnh thận mạn và nhiễm khuẩn huyết đều đẩy FENa lên. App không chẩn đoán hoại tử ống thận từ phần trăm này.`, en:`FENa = ${f.toFixed(2)}%.`, emr:`FENa: ${f.toFixed(2)}% (${bVi}).` };
     }
   },
   {
     id: 'fwd', spec: 'nephro', short: 'Thiếu hụt nước tự do (Tăng Na⁺)',
     vi: 'Lượng nước tự do thiếu hụt (Tăng Natri máu)',
     en: 'Free Water Deficit in Hypernatremia',
-    sub: 'Lập kế hoạch bù dịch an toàn trong tăng Natri máu (tốc độ hạ tối đa 8–10 mmol/L mỗi 24 giờ).',
+    sub: 'Ước tính nước tự do thiếu hụt. Tốc độ hạ an toàn phụ thuộc cấp hay mạn, nên app hỏi trước.',
     guide: 'Fluid & Electrolyte',
     kw: 'free water deficit thieu hut nuoc tu do tang natri mau hypernatremia',
     inputs: [
       { k:'na', t:'num', vi:'Natri máu hiện tại', en:'Current Na⁺', u:'mmol/L' },
       { k:'tg', t:'num', vi:'Natri máu mục tiêu', en:'Target Na⁺', u:'mmol/L' },
       { k:'wt', t:'num', vi:'Cân nặng', en:'Weight', u:'kg' },
-      { k:'g', t:'select', vi:'Hệ số nước toàn phần (TBW)', en:'TBW Factor', opts:[{v:'0.6',l:'Nam trưởng thành (0.6)'},{v:'0.5',l:'Nữ trưởng thành / Nam cao tuổi (0.5)'},{v:'0.45',l:'Nữ cao tuổi (0.45)'}] }
+      { k:'g', t:'select', vi:'Hệ số nước toàn phần (TBW)', en:'TBW Factor', opts:[{v:'0.6',l:'Nam trưởng thành (0.6)'},{v:'0.5',l:'Nữ trưởng thành / Nam cao tuổi (0.5)'},{v:'0.45',l:'Nữ cao tuổi (0.45)'}] },
+      { k:'when', t:'radio', vi:'Tăng natri xảy ra trong bao lâu?', en:'Timing', opts:[
+        {v:'chronic',l:'Mạn, hoặc không rõ thời gian'},
+        {v:'acute',l:'Cấp, chắc chắn trong 24–48 giờ'}] }
     ],
     calc: (s) => {
       const def = (+s.wt)*(+s.g)*(((+s.na)/(+s.tg))-1);
-      return { val:def.toFixed(2), unit:'Lít nước tự do', lv:def>3?'high':'moderate', bVi:`Thiếu ~${def.toFixed(1)} L`, vi:`Bù chậm trong 48–72 giờ. KHÔNG hạ Natri máu quá 8–10 mmol/L trong 24 giờ để tránh phù não.`, en:`Free Water Deficit = ${def.toFixed(2)} L (max correction 8–10 mEq/L per 24h).`, emr:`Thiếu hụt nước tự do: ${def.toFixed(2)} L (Na+ ${s.na} -> ${s.tg} mmol/L).` };
+      return { val:def.toFixed(2), unit:'Lít nước tự do', lv:'info', bVi:`Thiếu ~${def.toFixed(1)} L (chưa gồm mất đang tiếp diễn)`,
+        vi: s.when==='acute'
+          ? 'Tăng natri cấp chắc chắn trong 24–48 giờ là tình huống khác: não chưa kịp thích nghi, nên trần hạ chậm của thể mạn không tự động áp dụng, và app không tự đưa một tốc độ duy nhất. Việc này cần giám sát chuyên khoa, đo natri lặp lại vài giờ một lần và xử trí nguyên nhân (đái tháo đường nhạt, mất nước, nạp natri).'
+          : 'Mạn hoặc không rõ thời gian thì giữ trần thận trọng: hạ không quá khoảng 8–10 mmol/L trong 24 giờ, bù trải nhiều ngày và đo natri lặp lại để chỉnh, vì phù não do hạ nhanh là nguy cơ chính. Con số trên không gồm mất nước đang tiếp diễn, natri trong dịch đang truyền hay thay đổi glucose.',
+        en:`Free Water Deficit = ${def.toFixed(2)} L.`, emr:`Thiếu hụt nước tự do: ${def.toFixed(2)} L (Na+ ${s.na} -> ${s.tg} mmol/L, ${s.when==='acute'?'cấp':'mạn/không rõ'}).` };
     }
   },
   {
@@ -1575,12 +1721,20 @@ const OLD_CALCULATORS = [
       const lp = -0.2201*((age/10)-7.036) + 0.2467*((male?1:0)-0.5642) - 0.5567*((egfr/5)-7.222) + 0.4510*(Math.log(acrMgG)-5.137);
       const r2 = (1-Math.pow(0.9832, Math.exp(lp)))*100;
       const r5 = (1-Math.pow(0.9365, Math.exp(lp)))*100;
-      const hi = r2>=10, lv = r2>=20?'very-high':r2>=10?'high':r2>=3?'moderate':'low';
-      const bVi = r2>=20?'Nguy cơ rất cao':r2>=10?'Nguy cơ cao':r2>=3?'Nguy cơ trung bình':'Nguy cơ thấp';
+      /* Mốc hành động KDIGO 2024, thay dải 3/10/20% tự đặt của bản trước:
+         5 năm 3-5% có thể chuyển thận học, 2 năm >10% đa ngành,
+         2 năm >40% giáo dục và chuẩn bị thay thế/đường mạch/ghép. */
+      const lv = r2>40?'very-high':r2>10?'high':r5>=3?'moderate':'low';
+      const bVi = r2>40?'2 năm >40% — chuẩn bị thay thế thận':r2>10?'2 năm >10% — chăm sóc đa ngành':r5>=3?'5 năm đạt vùng chuyển thận học':'Dưới các mốc KDIGO 2024';
+      const act = r2>40?'Trên mốc 40% hai năm: KDIGO 2024 hướng tới giáo dục về thay thế thận và chuẩn bị đường mạch, lọc màng bụng hay ghép, theo lựa chọn của người bệnh.'
+        : r2>10?'Trên mốc 10% hai năm: cân nhắc chăm sóc đa ngành theo KDIGO 2024, và bảo tồn tĩnh mạch tay từ bây giờ.'
+        : r5>5?'Nguy cơ năm năm đã qua vùng 3–5% mà KDIGO 2024 gợi ý có thể dùng để chuyển thận học.'
+        : r5>=3?'Nguy cơ năm năm nằm trong vùng 3–5% mà KDIGO 2024 gợi ý có thể dùng để chuyển thận học; ngưỡng cụ thể tùy hệ thống cơ sở.'
+        : 'Dưới các mốc hành động KDIGO 2024; vẫn theo dõi theo ô KDIGO G–A vì KFRE không nhìn thấy nguyên nhân hay tốc độ mất eGFR gần đây.';
       return { val:r2.toFixed(1)+'%', unit:'KFRE 2 năm', lv, bVi,
-        vi:`Nguy cơ suy thận cần thay thế thận: ${r2.toFixed(1)}% trong 2 năm và ${r5.toFixed(1)}% trong 5 năm. ${hi?'Nên hội chẩn chuyên khoa Thận học, chuẩn bị kế hoạch điều trị thay thế thận và bảo tồn tĩnh mạch tay.':'Tiếp tục điều trị bảo vệ thận (RASi, SGLT2i theo chỉ định) và theo dõi định kỳ.'} Các mốc 3/10/20% trong app chỉ là dải hiển thị, không phải ngưỡng chuyển chuyên khoa phổ quát của Tangri hay KDIGO — ngưỡng hành động theo hệ thống của cơ sở.`,
+        vi:`Nguy cơ suy thận cần thay thế thận: ${r2.toFixed(1)}% trong 2 năm và ${r5.toFixed(1)}% trong 5 năm. ${act} Không mốc nào là lệnh lọc máu: bắt đầu thay thế thận dựa trên triệu chứng, biến chứng và lựa chọn của người bệnh.`,
         en:`KFRE: 2-year risk ${r2.toFixed(1)}%, 5-year risk ${r5.toFixed(1)}% (Tangri 4-variable).`,
-        extra:`<strong>KFRE 5 năm:</strong> ${r5.toFixed(1)}% &nbsp;|&nbsp; <strong>uACR quy đổi:</strong> ${Math.round(acrMgG)} mg/g`,
+        extra:`<strong>KFRE 5 năm:</strong> ${r5.toFixed(1)}% &nbsp;|&nbsp; <strong>uACR quy đổi:</strong> ${Math.round(acrMgG)} mg/g<br><strong>Mốc KDIGO 2024:</strong> 5 năm 3–5% có thể chuyển thận học · 2 năm &gt;10% đa ngành · 2 năm &gt;40% giáo dục và chuẩn bị thay thế, đường mạch, ghép.`,
         emr:`KFRE: 2 năm ${r2.toFixed(1)}%, 5 năm ${r5.toFixed(1)}% (${bVi}).` };
     }
   }
@@ -1592,7 +1746,10 @@ const OLD_CALCULATORS = [
    ============================================================================ */
 
 function news2Points(s) {
-  const rr = +s.rr, spo2 = +s.spo2, sbp = +s.sbp, hr = +s.hr, temp = +s.temp;
+  const rr = +s.rr, spo2 = +s.spo2, sbp = +s.sbp, hr = +s.hr;
+  /* RCP chấm nhiệt độ ở một chữ số thập phân: làm tròn trước khi chấm,
+     để 38,04 không nhảy điểm so với máy đo hiển thị 38,0. */
+  const temp = Math.round((+s.temp) * 10) / 10;
   const onO2 = s.o2 === '1';
   const p = {};
   p.rr = rr <= 8 ? 3 : rr <= 11 ? 1 : rr <= 20 ? 0 : rr <= 24 ? 2 : 3;
@@ -1843,7 +2000,7 @@ const ICU_CALCULATORS = [
     vi: 'NEWS2 — Điểm cảnh báo sớm (RCP 2017)',
     en: 'National Early Warning Score 2',
     sub: 'Bảy thành phần, đủ hai thang SpO₂. Thang 2 chỉ khi bác sĩ đã chỉ định mục tiêu SpO₂ 88–92% vì suy hô hấp tăng CO₂.',
-    guide: 'RCP 2017',
+    guide: 'RCP 2017, đáp ứng 2020 · SSC 2026',
     kw: 'news2 canh bao som early warning spo2 nhip tho mach nhiet do cap cuu hoi suc',
     inputs: [
       { k: 'age', t: 'num', vi: 'Tuổi', en: 'Age (NEWS2 chỉ cho ≥ 16 tuổi)', u: 'tuổi', r: { phys: [0, 120], apply: [16, 120], applyNote: 'NEWS2 không dùng cho trẻ dưới 16 tuổi' } },
@@ -1873,10 +2030,10 @@ const ICU_CALCULATORS = [
       let lv, bVi, vi;
       if (total >= 7) {
         lv = 'very-high'; bVi = 'Nguy cơ cao (≥ 7)';
-        vi = 'Ngưỡng đáp ứng cấp cứu theo RCP: theo dõi liên tục, báo ngay đội điều trị ở cấp cao hơn, đánh giá cấp cứu bởi đội có năng lực hồi sức gồm kỹ năng đường thở nâng cao, cân nhắc HDU/ICU.';
+        vi = 'Ngưỡng đáp ứng cấp cứu: RCP 2020 yêu cầu đánh giá trong 30 phút, theo dõi liên tục và cân nhắc chăm sóc tích cực, với đội có năng lực hồi sức gồm kỹ năng đường thở nâng cao.';
       } else if (total >= 5) {
         lv = 'high'; bVi = 'Nguy cơ trung bình (5–6)';
-        vi = 'Ngưỡng đáp ứng khẩn theo RCP: theo dõi ít nhất mỗi giờ, đánh giá khẩn bởi bác sĩ có năng lực chăm sóc bệnh cấp trong môi trường có phương tiện theo dõi, cân nhắc hồi sức.';
+        vi = 'Ngưỡng đáp ứng khẩn: điểm 5–6 mới xuất hiện cần đánh giá trong 60 phút theo RCP 2020, theo dõi ít nhất mỗi giờ trong môi trường có phương tiện theo dõi. SSC 2026 dùng NEWS2 thay cho qSOFA đơn độc để sàng lọc nhiễm khuẩn huyết, nhưng từ 5 điểm không phải chẩn đoán nhiễm khuẩn huyết — nó là lý do đi tìm nguồn nhiễm và suy cơ quan.';
       } else if (red) {
         lv = 'moderate'; bVi = 'Thấp–trung bình (điểm đỏ đơn thông số)';
         vi = 'Tổng điểm dưới 5 nhưng một thông số đạt 3 điểm ("điểm đỏ"): theo RCP, bác sĩ tại khoa cần xem khẩn và theo dõi ít nhất mỗi giờ — không xử trí như nhóm thấp thông thường.';
@@ -1890,7 +2047,7 @@ const ICU_CALCULATORS = [
       const parts = [['Nhịp thở', p.rr + 'đ'], [`SpO₂ (thang ${s.scale}${s.o2 === '1' ? ', thở oxy' : ', khí trời'})`, p.spo2 + 'đ'],
         ['Oxy bổ sung', p.o2 + 'đ'], ['Huyết áp tâm thu', p.sbp + 'đ'], ['Mạch', p.hr + 'đ'], ['Ý thức ACVPU', p.acvpu + 'đ'], ['Nhiệt độ', p.temp + 'đ']];
       return { val: total, unit: '/ 20 điểm', lv, bVi, parts,
-        vi: vi + ' Khuyến nghị đáp ứng của RCP 2017; áp dụng theo quy trình cấp cứu và hội chẩn của cơ sở. Lo ngại lâm sàng vẫn phải được xử trí kể cả khi điểm thấp.',
+        vi: vi + ' Khung đáp ứng RCP 2017 với thời gian đánh giá của bản 2020; quy trình cơ sở có thể chặt hơn. Lo ngại lâm sàng vẫn phải được xử trí kể cả khi điểm thấp.',
         en: `NEWS2 = ${total} (SpO2 scale ${s.scale}${red ? ', single-parameter red score' : ''}).`,
         emr: `NEWS2: ${total} điểm (${bVi}).` };
     },
@@ -1898,7 +2055,7 @@ const ICU_CALCULATORS = [
       use: 'Nhận diện và theo dõi mức độ nặng của bệnh cấp ở người lớn ≥ 16 tuổi, chuẩn hóa ngôn ngữ báo động giữa các tuyến chăm sóc.',
       limits: 'Không dùng cho trẻ dưới 16 tuổi và phụ nữ mang thai. Có thể không tin cậy ở tổn thương tủy sống do rối loạn thần kinh tự chủ. Thang SpO₂ 2 không tự động theo chẩn đoán COPD: chỉ khi suy hô hấp tăng CO₂ đã xác nhận và có chỉ định mục tiêu 88–92%.',
       how: 'Sáu thông số sinh lý (nhịp thở, SpO₂, huyết áp tâm thu, mạch, ý thức ACVPU, nhiệt độ) cộng 2 điểm nếu thở oxy. Thang 2 phạt cả SpO₂ cao khi thở oxy, vì oxy quá mức có thể làm nặng tăng CO₂. Một thông số 3 điểm tự nó nâng mức đáp ứng dù tổng thấp.',
-      source: 'Royal College of Physicians. National Early Warning Score (NEWS) 2. London: RCP; 2017', doi: ''
+      source: 'Royal College of Physicians. National Early Warning Score (NEWS) 2. London: RCP; 2017, và hướng dẫn đáp ứng 2020 (5–6 mới: 60 phút; ≥7: 30 phút); Surviving Sepsis Campaign 2026', doi: ''
     }
   },
   {
@@ -1906,7 +2063,7 @@ const ICU_CALCULATORS = [
     vi: 'qSOFA — Lời nhắc tiên lượng tại giường',
     en: 'Quick Sequential Organ Failure Assessment',
     sub: 'Ba tiêu chí không cần xét nghiệm ở người nghi nhiễm khuẩn ngoài ICU. qSOFA âm tính không loại trừ nhiễm khuẩn huyết.',
-    guide: 'Sepsis-3 (JAMA 2016) / SSC 2021',
+    guide: 'Sepsis-3 (JAMA 2016) / SSC 2026',
     kw: 'qsofa nhiem khuan huyet sepsis sang loc nhip tho huyet ap y thuc',
     inputs: [
       { k: 'rr', t: 'num', vi: 'Nhịp thở', en: 'Respiratory rate (≥ 22 = 1đ)', u: 'lần/phút', r: { phys: [0, 80] } },
@@ -1920,16 +2077,16 @@ const ICU_CALCULATORS = [
         bVi: total >= 2 ? 'qSOFA dương tính (≥ 2)' : 'qSOFA < 2 — không loại trừ',
         parts: [['Nhịp thở ≥ 22/phút', a + 'đ'], ['Thay đổi ý thức (GCS < 15)', b + 'đ'], ['Huyết áp tâm thu ≤ 100 mmHg', c + 'đ']],
         vi: total >= 2
-          ? 'Ở người nghi nhiễm khuẩn, qSOFA ≥ 2 xác định nhóm nhiều khả năng có kết cục xấu (nằm ICU kéo dài hoặc tử vong). Đánh giá rối loạn chức năng cơ quan bằng SOFA, lactate và xử trí theo quy trình nhiễm khuẩn huyết; không chờ đủ tiêu chí mới điều trị nếu lâm sàng nghi ngờ. qSOFA không phải định nghĩa nhiễm khuẩn huyết.'
-          : 'qSOFA < 2 không loại trừ nhiễm khuẩn huyết. Độ nhạy ngoài ICU chỉ khoảng 51% trong phân tích gộp, và Surviving Sepsis Campaign 2021 khuyến cáo mạnh chống việc dùng qSOFA đơn độc để sàng lọc. Nếu lâm sàng nghi ngờ, đánh giá đầy đủ bất kể điểm này.',
+          ? 'Ở người nghi nhiễm khuẩn, qSOFA ≥ 2 xác định nhóm nhiều khả năng có kết cục xấu. Đánh giá suy cơ quan bằng SOFA gốc cho định nghĩa Sepsis-3, SOFA-2 để mô tả, kèm lactate và đổ đầy mao mạch; không chờ đủ tiêu chí mới điều trị nếu lâm sàng nghi ngờ. qSOFA không phải định nghĩa nhiễm khuẩn huyết.'
+          : 'qSOFA < 2 không loại trừ nhiễm khuẩn huyết. Độ nhạy ngoài ICU chỉ khoảng 51% trong phân tích gộp, và Surviving Sepsis Campaign 2026 dùng NEWS2 thay cho qSOFA đơn độc để sàng lọc. Nếu lâm sàng nghi ngờ, đánh giá đầy đủ bất kể điểm này.',
         en: `qSOFA = ${total}/3.`,
         emr: `qSOFA: ${total}/3 điểm.` };
     },
     info: {
       use: 'Lời nhắc tiên lượng nhanh tại giường ở người lớn nghi nhiễm khuẩn ngoài ICU, khi chưa có xét nghiệm.',
-      limits: 'Độ nhạy thấp: bỏ sót khoảng một nửa số người ngoài ICU sau đó tử vong. SSC 2021 khuyến cáo không dùng qSOFA đơn độc để sàng lọc nhiễm khuẩn huyết. Định nghĩa nhiễm khuẩn huyết của Sepsis-3 là tăng SOFA ≥ 2 so với nền ở người nghi hoặc có nhiễm khuẩn.',
+      limits: 'Độ nhạy thấp: bỏ sót khoảng một nửa số người ngoài ICU sau đó tử vong. SSC 2026 không dùng qSOFA đơn độc để sàng lọc nhiễm khuẩn huyết mà ưu tiên NEWS2; qSOFA còn lại là lời nhắc tiên lượng khi chưa có xét nghiệm. Định nghĩa nhiễm khuẩn huyết của Sepsis-3 là tăng SOFA ≥ 2 so với nền ở người nghi hoặc có nhiễm khuẩn.',
       how: 'Mỗi tiêu chí 1 điểm: nhịp thở ≥ 22/phút, thay đổi ý thức (bất kỳ GCS < 15 — nhóm đồng thuận chủ ý đơn giản hóa từ GCS ≤ 13 của mô hình gốc), huyết áp tâm thu ≤ 100 mmHg.',
-      source: 'Singer M và cộng sự. The Third International Consensus Definitions for Sepsis and Septic Shock (Sepsis-3). JAMA. 2016;315(8):801–810; Evans L và cộng sự. Surviving Sepsis Campaign 2021. Intensive Care Med. 2021;47:1181–1247',
+      source: 'Singer M và cộng sự. The Third International Consensus Definitions for Sepsis and Septic Shock (Sepsis-3). JAMA. 2016;315(8):801–810; Surviving Sepsis Campaign 2026 (NEWS2 thay qSOFA đơn độc để sàng lọc; không đuổi lactate về bình thường bằng dịch; đổ đầy mao mạch là một dấu hiệu tưới máu tại giường)',
       doi: '10.1001/jama.2016.0287'
     }
   },
@@ -1955,7 +2112,7 @@ const ICU_CALCULATORS = [
         hint: 'Người an thần/đặt nội khí quản: dùng GCS ước tính trước an thần nếu biết. SOFA gốc không có công thức hiệu chỉnh.' },
       { k: 'cr', t: 'num', vi: '6. Thận — Creatinine', en: 'Creatinine', ut: { si: 'µmol/L', cv: 'mg/dL', f: 1 / 88.4 }, r: { phys: [10, 3000] } },
       { k: 'uo', t: 'num', opt: true, vi: 'Nước tiểu 24 giờ (nếu biết)', en: 'Urine output', u: 'mL/ngày', r: { phys: [0, 15000] } },
-      { k: 'base', t: 'num', opt: true, noPatient: true, vi: 'SOFA nền trước đợt này (nếu biết)', en: 'Baseline SOFA', u: 'điểm', r: { phys: [0, 24] },
+      { k: 'base', t: 'num', opt: true, vi: 'SOFA nền trước đợt này (nếu biết)', en: 'Baseline SOFA', u: 'điểm', r: { phys: [0, 24] },
         hint: 'Sepsis-3 giả định nền 0 chỉ khi không biết có rối loạn cơ quan từ trước.' }
     ],
     calc: (s) => {
@@ -1966,7 +2123,7 @@ const ICU_CALCULATORS = [
       const warnings = [];
       if (p.pf < 200 && s.support !== '1') warnings.push('PaO₂/FiO₂ dưới 200 nhưng chưa ghi hỗ trợ hô hấp, nên điểm hô hấp bị trần ở 2 theo bảng gốc. Nếu người bệnh đang thông khí, chọn lại "có hỗ trợ hô hấp".');
       return { val: total, unit: '/ 24 điểm',
-        lv: total >= 12 ? 'very-high' : total >= 7 ? 'high' : total >= 2 ? 'moderate' : 'low',
+        lv: 'info', /* không có dải màu tổng 2/7/12 nào trong bảng gốc, nên app bỏ màu tự tạo */
         bVi: delta !== null ? `ΔSOFA ${delta >= 0 ? '+' : ''}${delta} so với nền` : 'Chưa có SOFA nền',
         parts: [[`Hô hấp (P/F ${fmtNum(p.pf, 0)} mmHg${s.support === '1' ? ', có hỗ trợ' : ', không hỗ trợ'})`, p.resp + 'đ'],
           ['Đông máu (tiểu cầu)', p.coag + 'đ'], ['Gan (bilirubin)', p.liver + 'đ'],
@@ -1984,10 +2141,79 @@ const ICU_CALCULATORS = [
     },
     info: {
       use: 'Mô tả và theo dõi rối loạn chức năng sáu hệ cơ quan; trong Sepsis-3, tăng ≥ 2 điểm so với nền ở người nghi nhiễm khuẩn là rối loạn chức năng cơ quan.',
-      limits: 'Đây là SOFA gốc 1996. SOFA-2 đã công bố năm 2025 nhưng chưa có khuyến cáo xác minh được về việc thay SOFA gốc trong định nghĩa nhiễm khuẩn huyết, nên không hoán đổi điểm giữa hai thang. Thuốc vận mạch ngoài bảng 1996 không được quy đổi. GCS khi an thần có thể không phản ánh não.',
+      limits: 'Đây là SOFA gốc 1996, thang mà định nghĩa Sepsis-3 vẫn dựa vào. SOFA-2 (có máy tính riêng trong app) mô tả thực hành hồi sức hiện nay tốt hơn nhưng không thay SOFA gốc trong định nghĩa nhiễm khuẩn huyết, và không hoán đổi điểm giữa hai thang. App không tô màu tổng điểm vì bảng gốc không có dải màu nào. Thuốc vận mạch ngoài bảng 1996 không được quy đổi. GCS khi an thần có thể không phản ánh não.',
       how: 'Mỗi hệ 0–4: hô hấp PaO₂/FiO₂ (3–4 chỉ khi có hỗ trợ hô hấp), tiểu cầu, bilirubin, tim mạch theo MAP hoặc mức vận mạch cao nhất (dopamin ≤5 = 2, 5–15 = 3, >15 = 4; epi/norepi ≤0,1 = 3, >0,1 = 4 µg/kg/phút; dobutamin bất kỳ liều = 2), GCS, thận lấy cao hơn giữa creatinine và nước tiểu. Bảng gốc có khoảng hở do làm tròn; app đóng khoảng liên tục theo đơn vị SI và dùng ranh giới Sepsis-3 cho hô hấp/tiểu cầu.',
       source: 'Vincent JL và cộng sự. The SOFA score to describe organ dysfunction/failure. Intensive Care Med. 1996;22(7):707–710. SOFA-2: Moreno R và cộng sự, JAMA Network Open 2025;8(10):e2545040',
       doi: '10.1007/BF01709751'
+    }
+  },
+  {
+    id: 'sofa2', spec: 'icu', short: 'SOFA-2',
+    vi: 'SOFA-2 — Suy cơ quan theo thực hành hồi sức hiện nay',
+    en: 'Sequential Organ Failure Assessment 2.0',
+    sub: 'Sáu ô chọn mức, chấm mức cao nhất trong 24 giờ. SOFA gốc vẫn là thang của định nghĩa Sepsis-3.',
+    guide: 'SOFA-2 (Moreno 2025)',
+    kw: 'sofa2 sofa-2 suy co quan van mach norepinephrin ecmo rrt hoi suc sảng delirium',
+    inputs: [
+      { k: 'brain', t: 'select', vi: '1. Não (GCS; an thần thì dùng GCS trước an thần)', en: 'Brain', opts: [
+        { v: '0', l: '0 — GCS 15, không điều trị sảng' },
+        { v: '1', l: '1 — GCS 13–14, hoặc đang điều trị sảng (delirium)' },
+        { v: '2', l: '2 — GCS 9–12' },
+        { v: '3', l: '3 — GCS 6–8' },
+        { v: '4', l: '4 — GCS 3–5' }] },
+      { k: 'resp', t: 'select', vi: '2. Hô hấp (P/F, hoặc S/F khi SpO₂ < 98%)', en: 'Respiration', opts: [
+        { v: '0', l: '0 — P/F > 300 (S/F > 300)' },
+        { v: '1', l: '1 — P/F ≤ 300 (S/F ≤ 300)' },
+        { v: '2', l: '2 — P/F ≤ 225 (S/F ≤ 250), hoặc thấp hơn nhưng chưa hỗ trợ nâng cao' },
+        { v: '3', l: '3 — P/F ≤ 150 (S/F ≤ 200) VÀ đang hỗ trợ hô hấp nâng cao' },
+        { v: '4', l: '4 — P/F ≤ 75 (S/F ≤ 120) VÀ hỗ trợ nâng cao, hoặc đang ECMO' }] },
+      { k: 'cardio', t: 'select', vi: '3. Tim mạch (norepinephrin + epinephrin tính theo base, µg/kg/phút)', en: 'Cardiovascular', opts: [
+        { v: '0', l: '0 — MAP ≥ 70 mmHg, không vận mạch' },
+        { v: '1', l: '1 — MAP < 70 mmHg, không vận mạch' },
+        { v: '2', l: '2 — NE+Epi (base) ≤ 0,2, hoặc bất kỳ vận mạch/tăng co bóp khác, hoặc dopamin đơn độc ≤ 20' },
+        { v: '3', l: '3 — NE+Epi > 0,2–0,4, hoặc ≤ 0,2 kèm thuốc khác, hoặc dopamin đơn độc > 20–40' },
+        { v: '4', l: '4 — NE+Epi > 0,4, hoặc > 0,2–0,4 kèm thuốc khác, hoặc dopamin đơn độc > 40, hoặc hỗ trợ tuần hoàn cơ học' }] },
+      { k: 'liver', t: 'select', vi: '4. Gan (bilirubin toàn phần)', en: 'Liver', opts: [
+        { v: '0', l: '0 — ≤ 20,6 µmol/L (≤ 1,2 mg/dL)' },
+        { v: '1', l: '1 — > 20,6 – 51,3 µmol/L' },
+        { v: '2', l: '2 — > 51,3 – 102,6 µmol/L' },
+        { v: '3', l: '3 — > 102,6 – 205 µmol/L' },
+        { v: '4', l: '4 — > 205 µmol/L' }] },
+      { k: 'renal', t: 'select', vi: '5. Thận (creatinine hoặc nước tiểu, lấy mức cao hơn)', en: 'Kidney', opts: [
+        { v: '0', l: '0 — Creatinine ≤ 110 µmol/L' },
+        { v: '1', l: '1 — Creatinine ≤ 170, hoặc nước tiểu < 0,5 mL/kg/giờ trong 6–12 giờ' },
+        { v: '2', l: '2 — Creatinine ≤ 300, hoặc nước tiểu < 0,5 mL/kg/giờ ≥ 12 giờ' },
+        { v: '3', l: '3 — Creatinine > 300, hoặc nước tiểu < 0,3 mL/kg/giờ ≥ 24 giờ' },
+        { v: '4', l: '4 — Vô niệu ≥ 12 giờ, hoặc đang thay thế thận, hoặc đã đủ tiêu chí thay thế thận' }] },
+      { k: 'coag', t: 'select', vi: '6. Đông máu (tiểu cầu)', en: 'Hemostasis', opts: [
+        { v: '0', l: '0 — > 150 ×10⁹/L' },
+        { v: '1', l: '1 — ≤ 150 ×10⁹/L' },
+        { v: '2', l: '2 — ≤ 100 ×10⁹/L' },
+        { v: '3', l: '3 — ≤ 80 ×10⁹/L' },
+        { v: '4', l: '4 — ≤ 50 ×10⁹/L' }] }
+    ],
+    calc: (s) => {
+      /* Sáu ô chọn mức thay vì ô liều tự do: liều vận mạch, muối thuốc và
+         thuốc đi kèm là chỗ máy tính tự động sai âm thầm nhất, nên bác sĩ
+         đối chiếu mô tả chính xác rồi tự chọn mức. */
+      const items = [['Não', s.brain], ['Hô hấp', s.resp], ['Tim mạch', s.cardio],
+        ['Gan', s.liver], ['Thận', s.renal], ['Đông máu', s.coag]];
+      const total = items.reduce((a, [, v]) => a + (+v), 0);
+      const worst = items.filter(([, v]) => +v === Math.max(...items.map(([, x]) => +x)) && +v > 0).map(([n]) => n);
+      return { val: total, unit: '/ 24 điểm', lv: 'info',
+        bVi: worst.length ? `Cơ quan nặng nhất: ${worst.join(', ')}` : 'Không cơ quan nào có điểm',
+        parts: items.map(([n, v]) => [n, v + 'đ']),
+        vi: 'SOFA-2 mô tả mức suy cơ quan trong 24 giờ qua theo thực hành hiện nay — vận mạch ngoài bảng 1996, ECMO, thay thế thận và điều trị sảng đều có chỗ đứng. Nó không kết luận nhiễm khuẩn huyết, vì định nghĩa Sepsis-3 vẫn dựa trên SOFA gốc tăng ≥2 so với nền ở người nghi nhiễm khuẩn, và app không quy tổng điểm ra phần trăm tử vong hay dải màu điều trị. Quỹ đạo theo ngày và cơ quan nào đang đổi điểm đáng đọc hơn một tổng số đơn độc.',
+        extra: '<strong>Chú thích chấm.</strong> Chấm mức cao nhất trong 24 giờ. Norepinephrin quy theo base: 1 mg base = 2 mg bitartrate monohydrate, nên kiểm tra nhãn lọ thuốc trước khi chọn mức. An thần thì dùng GCS trước an thần. S/F chỉ khi SpO₂ &lt;98%. ECMO đặt hô hấp ở mức 4. Khi điều trị bị giới hạn có chủ ý (trần điều trị), tim mạch chấm theo MAP đạt được: ≥70 = 0, 60–69 = 1, 50–59 = 2, 40–49 = 3, &lt;40 mmHg = 4, để quyết định giới hạn điều trị không làm điểm trông nhẹ đi.',
+        en: `SOFA-2 = ${total}/24.`,
+        emr: `SOFA-2: ${total}/24 điểm (${items.map(([n, v]) => n + ' ' + v).join(', ')}).` };
+    },
+    info: {
+      use: 'Mô tả và theo dõi suy sáu cơ quan ở người hồi sức, với ngưỡng và điều trị của thực hành hiện nay thay vì của năm 1996.',
+      limits: 'Không thay SOFA gốc trong định nghĩa nhiễm khuẩn huyết Sepsis-3 và không hoán đổi điểm giữa hai thang: cùng một người thường ra hai tổng khác nhau. App không in phần trăm tử vong hay dải màu điều trị. Mức tim mạch phụ thuộc liều quy theo base và thuốc đi kèm, nên bác sĩ chọn mức từ mô tả thay vì app tự quy đổi liều.',
+      how: 'Mỗi cơ quan 0–4, lấy mức cao nhất trong 24 giờ. Não thêm điều trị sảng ở mức 1; hô hấp nhận cả P/F lẫn S/F (SpO2 <98%) và ECMO; tim mạch theo tổng norepinephrin + epinephrin base (≤0,2, >0,2–0,4, >0,4 µg/kg/phút), thuốc đi kèm nâng một mức, dopamin đơn độc cắt tại 20 và 40, hỗ trợ cơ học là 4; thận nhận cả tiêu chí đủ điều kiện thay thế thận; tiểu cầu cắt tại 150/100/80/50.',
+      source: 'Moreno R và cộng sự. SOFA-2. JAMA Network Open 2025;8(10):e2545040; SOFA gốc: Vincent JL và cộng sự, Intensive Care Med 1996',
+      doi: ''
     }
   },
   {
@@ -2029,8 +2255,8 @@ const ICU_CALCULATORS = [
     info: {
       use: 'Phiên giải có hệ thống một khí máu động mạch: kiểm tra nhất quán, rối loạn nguyên phát kể cả khi pH bình thường, bù trừ kỳ vọng, anion gap và oxy hóa.',
       limits: 'Hỗ trợ phiên giải, không chẩn đoán nguyên nhân. Công thức bù trừ có giới hạn tin cậy ở rối loạn mạn nặng; bù cần thời gian nên lệch sớm chưa chắc là hỗn hợp. Khoảng anion gap phụ thuộc máy xét nghiệm. Ngưỡng A–a theo tuổi chỉ có giá trị khi thở khí trời, giả định mực nước biển.',
-      how: 'Toan/kiềm máu theo pH 7,35/7,45, thành phần bất thường khi HCO₃⁻ <22 hoặc >26 và PaCO₂ <35 hoặc >45. Winter cho toan chuyển hóa; 40 + 0,7×(HCO₃⁻−24) cho kiềm chuyển hóa; hô hấp cấp/mạn theo +1 và +4–5 (toan) hoặc −2 và −4–5 (kiềm) mỗi 10 mmHg. Anion gap không kali, hiệu chỉnh albumin 0,25×(40−albumin g/L); delta gap và delta ratio chỉ khi gap cao. Dung sai ±2 quanh dự đoán cấp và 10% cho nhất quán là lựa chọn kỹ thuật của app, không phải ngưỡng của Berend.',
-      source: 'Berend K, de Vries APJ, Gans ROB. Physiological Approach to Assessment of Acid-Base Disturbances. N Engl J Med. 2014;371:1434–1445; Figge 1998 (albumin), Wrenn 1990 (delta gap), Rastegar 2007 (delta ratio)',
+      how: 'Khoảng pH 7,35–7,45 cùng HCO₃⁻ 22–26 và PaCO₂ 35–45 là quy ước tại giường của app; Berend 2014 dùng khoảng chặt hơn, nên ca sát biên có thể được gọi khác nhau giữa hai quy ước mà sinh lý không đổi. Winter cho toan chuyển hóa; 40 + 0,7×(HCO₃⁻−24) cho kiềm chuyển hóa; hô hấp cấp/mạn theo +1 và +4–5 (toan) hoặc −2 và −4–5 (kiềm) mỗi 10 mmHg. Anion gap không kali, hiệu chỉnh albumin 0,25×(40−albumin g/L); delta gap và delta ratio chỉ khi gap cao. Dung sai ±2 quanh dự đoán cấp và 10% cho nhất quán là lựa chọn kỹ thuật của app, không phải ngưỡng của Berend.',
+      source: 'Berend K, de Vries APJ, Gans ROB. Physiological Approach to Assessment of Acid-Base Disturbances. N Engl J Med. 2014;371:1434–1445; Figge 1991 (protein huyết thanh), Wrenn 1990 (delta gap), Rastegar 2007 (delta ratio)',
       doi: '10.1056/NEJMra1003327'
     }
   }
@@ -2044,7 +2270,19 @@ const ICU_CALCULATORS = [
    không tự ra chỉ định tiêu sợi huyết hay lấy huyết khối.
    ============================================================================ */
 
-const REPERFUSION_WARNING = 'Điểm số chỉ hỗ trợ mô tả và sàng lọc. App không tự ra chỉ định tiêu sợi huyết tĩnh mạch (IVT) hay lấy huyết khối cơ học (EVT) — quyết định thuộc về bác sĩ/ê-kíp đột quỵ, dựa trên thời gian, hình ảnh học, chống chỉ định và quy trình tại cơ sở.';
+const REPERFUSION_WARNING = 'Điểm số chỉ hỗ trợ mô tả và sàng lọc. App không tự ra chỉ định tiêu sợi huyết tĩnh mạch (IVT) hay lấy huyết khối cơ học (EVT) — quyết định thuộc về bác sĩ/ê-kíp đột quỵ, dựa trên thời gian, hình ảnh học, chống chỉ định và quy trình tại cơ sở. Hướng dẫn đột quỵ Bộ Y tế là 5331/QĐ-BYT 2020, nên các mốc 2026 dưới đây không được ghi là theo Bộ Y tế.';
+
+/* Khối mốc AHA/ASA 2026 mà bản trước còn thiếu. Chi tiết tiêu chí hình ảnh
+   của các đường cửa sổ mở rộng và bản hiệu đính Stroke 2026 chưa được đối
+   chiếu toàn văn, nên app nêu tên đường đi và cấp khuyến cáo đã xác minh,
+   không tự xét đủ điều kiện. */
+const STROKE_2026_EXTRA = '<strong>Mốc AHA/ASA 2026 hay bị bỏ sót.</strong> '
+  + 'ICA/M1 ở 6–24 giờ với NIHSS ≥6, mRS nền 0–1 và ASPECTS ≥6 là COR 1, và hình ảnh tưới máu không bắt buộc cho đường này. '
+  + 'mRS nền 2 trong 6 giờ với ASPECTS ≥6 là COR 2a, còn mRS nền 3–4 là COR 2b — tàn phế nền không còn là cửa sập. '
+  + 'Tắc thân nền NIHSS 6–9 là COR 2b, bên dưới bộ tiêu chí COR 1 quen thuộc. '
+  + 'M2 chi phối (dominant) là COR 2a, trong khi tắc mạch xa là COR 3, tức không nên lấy huyết khối thường quy. '
+  + 'Khiếm khuyết nhẹ không gây tàn phế: tiêu sợi huyết tĩnh mạch là COR 3; bảng ví dụ khiếm khuyết gây tàn phế nằm trong bài học NIHSS, và câu hỏi quyết định vẫn là khiếm khuyết này có làm người bệnh mất chức năng họ coi trọng hay không. '
+  + 'Cửa sổ tiêu sợi huyết mở rộng có ba đường hình ảnh riêng: 4,5–9 giờ có bất tương hợp tưới máu (COR 2a), không rõ giờ khởi phát/thức giấc với bất tương hợp DWI–FLAIR, và thức giấc/không rõ giờ xét bằng hình ảnh tưới máu. Tiêu chí hình ảnh chi tiết của từng đường cần đối chiếu văn bản gốc cùng bản hiệu đính Stroke 2026; app không tự xét đủ điều kiện.';
 
 const NIHSS_ITEMS = [
   ['i1a', '1a. Mức ý thức', 'Level of consciousness', [
@@ -2137,16 +2375,15 @@ const NEURO_CALCULATORS = [
       return { val: total, unit: `/ 42 điểm${uns.length ? ` (+${uns.length} UN)` : ''}`, lv: band[1],
         bVi: band[0] + ' — phân mức quy ước', parts, warnings,
         vi: 'NIHSS nặng về tuần hoàn trước và bán cầu ưu thế: đột quỵ tuần hoàn sau, tiểu não hay bán cầu không ưu thế có thể điểm thấp mà vẫn tàn phế nặng. Với tiêu sợi huyết, AHA/ASA 2026 nhấn mạnh khiếm khuyết có gây tàn phế hay không, bất kể điểm — mất ngôn ngữ hay bán manh ở điểm thấp vẫn có thể gây tàn phế, còn hội chứng cảm giác đơn thuần thì thử nghiệm không cho thấy lợi ích.',
-        extra: '<strong>Mốc AHA/ASA 2026 để đối chiếu, không phải chỉ định của app.</strong> Lấy huyết khối tuần hoàn trước (ICA/M1): trong 6 giờ, NIHSS ≥ 6, mRS trước đột quỵ 0–1, ASPECTS 3–10 (COR 1); 6–24 giờ ở người chọn lọc dưới 80 tuổi, ASPECTS 3–5, không hiệu ứng khối đáng kể (COR 1); ASPECTS 0–2 trong 6 giờ là hợp lý ở người chọn lọc (COR 2a). Tắc thân nền: mRS nền 0–1, NIHSS ≥ 10 và pc-ASPECTS ≥ 6, EVT trong 24 giờ (COR 1) — cần đủ cả ba điều kiện. Tiêu sợi huyết trong 4,5 giờ cho người đủ điều kiện có khiếm khuyết gây tàn phế; cửa sổ mở rộng 4,5–9 giờ cần hình ảnh tưới máu (COR 2a).<br><em>' + REPERFUSION_WARNING + '</em>',
+        extra: '<strong>Mốc AHA/ASA 2026 để đối chiếu, không phải chỉ định của app.</strong> Lấy huyết khối tuần hoàn trước (ICA/M1): trong 6 giờ, NIHSS ≥ 6, mRS trước đột quỵ 0–1, ASPECTS 3–10 (COR 1); 6–24 giờ ở người chọn lọc dưới 80 tuổi, ASPECTS 3–5, không hiệu ứng khối đáng kể (COR 1); ASPECTS 0–2 trong 6 giờ là hợp lý ở người chọn lọc (COR 2a). Tắc thân nền: mRS nền 0–1, NIHSS ≥ 10 và pc-ASPECTS ≥ 6, EVT trong 24 giờ (COR 1) — cần đủ cả ba điều kiện. Tiêu sợi huyết trong 4,5 giờ cho người đủ điều kiện có khiếm khuyết gây tàn phế; cửa sổ mở rộng 4,5–9 giờ cần hình ảnh tưới máu (COR 2a).<br>' + STROKE_2026_EXTRA + '<br><em>' + REPERFUSION_WARNING + '</em>',
         en: `NIHSS = ${total}/42${uns.length ? ` with ${uns.length} untestable item(s)` : ''}.`,
-        derived: { nihss: total },
         emr: `NIHSS: ${total}/42 điểm${uns.length ? ` (UN: ${uns.join(', ')})` : ''} — ${band[0]}.` };
     },
     info: {
       use: 'Mô tả độ nặng và theo dõi diễn biến thần kinh trong đột quỵ thiếu máu não cấp; là một tiêu chí số học trong chỉ định lấy huyết khối.',
       limits: 'Không chẩn đoán, không phân biệt nhồi máu với xuất huyết, không thay hình ảnh học. Điểm thấp không loại trừ tàn phế nặng ở tuần hoàn sau. App cố ý không có luật "NIHSS ≥ X thì tiêu sợi huyết", vì guideline 2026 xét khiếm khuyết gây tàn phế chứ không xét ngưỡng điểm.',
       how: '15 dòng trong 11 mục, chấm đúng thứ tự và không quay lại sửa. Chỉ 5a/5b/6a/6b/7/10 có mã UN. Không nói được vì nội khí quản thì 1b = 1 (không phải 2), ngôn ngữ chấm bằng viết, nói khó là UN. Liệt thì thất điều là 0. Hôn mê kéo theo cảm giác 2 và ngôn ngữ 3. Phân mức 1–4/5–15/16–20/21–42 là quy ước giảng dạy phổ biến, không truy được về văn bản gốc NINDS.',
-      note: 'Mốc 2026 đã đối chiếu văn bản gốc, gồm thân nền NIHSS ≥ 10 kèm mRS 0–1 và pc-ASPECTS ≥ 6 trong 24 giờ (COR 1), và lõi lớn ASPECTS 3–5 (COR 1 trong điều kiện chọn lọc). Bản hiệu đính Stroke 2026;57:e461–e467 chưa được đối chiếu toàn văn, và khuyến cáo Việt Nam hiện hành cần tra riêng trước khi ghi "theo Bộ Y tế".',
+      note: 'Mốc 2026 đã đối chiếu văn bản gốc, gồm thân nền NIHSS ≥ 10 kèm mRS 0–1 và pc-ASPECTS ≥ 6 trong 24 giờ (COR 1), và lõi lớn ASPECTS 3–5 (COR 1 trong điều kiện chọn lọc). Bản hiệu đính Stroke 2026;57:e461–e467 chưa được đối chiếu toàn văn, và hướng dẫn đột quỵ Bộ Y tế hiện hành là 5331/QĐ-BYT 2020, nên không mốc 2026 nào trong app được ghi là theo Bộ Y tế.',
       source: 'Brott T và cộng sự. Measurements of acute cerebral infarction: a clinical examination scale. Stroke. 1989;20:864–870; phiếu chấm NINDS sửa 2003. Prabhakaran S và cộng sự. 2026 Guideline for the Early Management of Patients With Acute Ischemic Stroke. Stroke. 2026;57(8):e316–e436',
       doi: '10.1161/STR.0000000000000513'
     }
@@ -2181,8 +2418,7 @@ const NEURO_CALCULATORS = [
       const parts = [['Mắt', s.e], ['Lời nói', s.v], ['Vận động', s.m]];
       if ([s.e, s.v, s.m].some(x => x === 'NT' || x === 'T')) {
         return { val: chain, unit: 'không có tổng', lv: 'info', bVi: 'Có thành phần không đánh giá được', parts,
-          vi: 'Hướng dẫn chính thức là ghi NT/T kèm lý do và không báo tổng, vì tổng sẽ thấp giả tạo. App cũng không tự đổ một tổng giả sang ICH Score, WFNS hay SOFA — ở những thang đó hãy nhập GCS trước an thần/đặt ống kèm thời điểm, hoặc để trống và ghi rõ.',
-          derived: { gcs: null },
+          vi: 'Hướng dẫn chính thức là ghi NT/T kèm lý do và không báo tổng, vì tổng sẽ thấp giả tạo. Ở ICH Score, WFNS hay SOFA, đừng nhập một tổng giả — hãy nhập GCS trước an thần/đặt ống kèm thời điểm, hoặc để trống và ghi rõ.',
           en: `GCS ${chain}; no total because a component is not testable.`,
           emr: `GCS: ${chain} (không có tổng).` };
       }
@@ -2191,7 +2427,6 @@ const NEURO_CALCULATORS = [
       return { val: total, unit: `/ 15 (${chain})`, lv: band[1], bVi: band[0], parts,
         vi: (total <= 8 ? 'GCS ≤ 8 là dấu hiệu cảnh báo đường thở và khả năng bảo vệ đường thở, không phải chỉ định đặt nội khí quản tự động — quyết định dựa trên oxy hóa, thông khí, phản xạ bảo vệ và diễn biến. ' : '')
           + 'Luôn báo cả ba thành phần, không chỉ tổng. An thần, rượu, mất ngôn ngữ, điếc hay sa sút trí tuệ làm tụt điểm lời nói mà ý thức không tụt tương ứng.',
-        derived: { gcs: total },
         en: `GCS ${total}/15 (${chain}).`, emr: `GCS: ${total}/15 (${chain}).` };
     },
     info: {
@@ -2244,7 +2479,7 @@ const NEURO_CALCULATORS = [
     },
     info: {
       use: 'Sàng lọc nhanh tắc mạch lớn tuần hoàn trước để quyết định chuyển thẳng trung tâm can thiệp.',
-      limits: 'Xây cho tuần hoàn trước; đoàn hệ bên ngoài cho độ chính xác thấp hơn nghiên cứu gốc, nên không hứa hẹn hiệu năng tại địa phương. Không phân biệt xuất huyết.',
+      limits: 'Xây cho tuần hoàn trước; đoàn hệ bên ngoài cho độ chính xác thấp hơn nghiên cứu gốc. Guideline không chọn một thang trước viện cụ thể nào, và ngưỡng chuyển tuyến thuộc quy trình của vùng (quãng đường, năng lực nơi nhận) chứ không thuộc về thang. Không phân biệt xuất huyết.',
       how: 'Mặt, tay, chân mỗi mục 0–2, lệch đầu/mắt 0–1, và chỉ một trong hai mục mất ngôn ngữ (liệt phải) hoặc mất nhận thức (liệt trái) 0–2. Cộng cả hai sẽ sai thành tối đa 11.',
       source: 'Pérez de la Ossa N và cộng sự. Design and validation of a prehospital stroke scale to predict large arterial occlusion: the RACE scale. Stroke. 2014;45(1):87–91',
       doi: '10.1161/STROKEAHA.113.003071'
@@ -2274,7 +2509,7 @@ const NEURO_CALCULATORS = [
     },
     info: {
       use: 'Sàng lọc vận động rất nhanh tại hiện trường.',
-      limits: 'Ngưỡng là ≥ 4, không phải > 4 như một số tờ hướng dẫn địa phương in sai. Không phân biệt xuất huyết.',
+      limits: 'Ngưỡng nghiên cứu là ≥ 4, không phải > 4. Guideline không chọn thang trước viện cụ thể; ngưỡng chuyển tuyến là quyết định của quy trình vùng. Không phân biệt xuất huyết.',
       how: 'Xệ mặt 0–1, trôi tay 0–2, sức nắm 0–2, chấm bên yếu hơn.',
       source: 'Llanes JN và cộng sự. Prehosp Emerg Care. 2004;8:46–50; Nazliel B và cộng sự. Stroke. 2008;39:2264–2267',
       doi: '10.1161/STROKEAHA.107.508127'
@@ -2317,7 +2552,7 @@ const NEURO_CALCULATORS = [
             ? 'AHA/ASA 2026 không còn loại lõi lớn: ICA/M1 trong 6 giờ với ASPECTS 3–10 là COR 1, và 6–24 giờ ở người chọn lọc dưới 80 tuổi, NIHSS ≥ 6, mRS 0–1, ASPECTS 3–5, không hiệu ứng khối đáng kể cũng là COR 1. '
             : score <= 2
             ? 'ASPECTS 0–2 trong 6 giờ ở người chọn lọc dưới 80 tuổi, NIHSS ≥ 6, mRS 0–1, không hiệu ứng khối đáng kể: lấy huyết khối là hợp lý theo AHA/ASA 2026, nhưng chỉ ở cấp COR 2a chứ không phải khuyến cáo mạnh. '
-            : 'Điểm này chỉ là một trong các tiêu chí; còn vị trí tắc, NIHSS, mRS nền, tuổi, thời gian và hiệu ứng khối. ')
+            : 'ICA/M1 với ASPECTS ≥6 vẫn là COR 1 ở 6–24 giờ khi NIHSS ≥6 và mRS nền 0–1, không bắt buộc hình ảnh tưới máu; mRS nền 2 trong 6 giờ là COR 2a và 3–4 là COR 2b ở cùng dải ASPECTS này. M2 chi phối là COR 2a, mạch xa là COR 3. ')
           + REPERFUSION_WARNING,
         en: `ASPECTS ${score}/10 (${s.side}).`,
         emr: `ASPECTS: ${score}/10 (bán cầu ${s.side === 'left' ? 'trái' : 'phải'}${hit.length ? ', trừ ' + hit.join(', ') : ''}).` };
@@ -2356,16 +2591,16 @@ const NEURO_CALCULATORS = [
         ['cbl', 'Tiểu não trái', 1], ['cbr', 'Tiểu não phải', 1], ['pcal', 'PCA trái', 1], ['pcar', 'PCA phải', 1]];
       const score = 10 - items.reduce((a, [k, , w]) => a + (s[k] ? w : 0), 0);
       return { val: score, unit: '/ 10 điểm', lv: score >= 8 ? 'low' : score >= 6 ? 'moderate' : 'very-high',
-        bVi: score >= 6 ? 'pc-ASPECTS ≥ 6' : 'Dưới mốc 6 của guideline',
+        bVi: score >= 7 ? 'pc-ASPECTS 7–10' : score === 6 ? 'pc-ASPECTS 6 — hai hội đọc khác nhau' : 'pc-ASPECTS 0–5',
         parts: items.map(([k, n, w]) => [n, s[k] ? `−${w}` : '0']),
-        vi: 'AHA/ASA 2026 dùng pc-ASPECTS ≥ 6 cùng với NIHSS ≥ 10 và mRS nền 0–1 cho lấy huyết khối tắc thân nền trong 24 giờ (COR 1) — cần đủ cả ba, điểm hình ảnh một mình không đủ. Nghiên cứu gốc nhỏ thấy ≥ 8 trên ảnh nguồn CTA liên quan kết cục tốt hơn, nhưng đó không phải ngưỡng điều trị. ' + REPERFUSION_WARNING,
+        vi: 'AHA/ASA 2026 dùng pc-ASPECTS ≥6 cùng NIHSS ≥10 và mRS nền 0–1 cho lấy huyết khối thân nền trong 24 giờ (COR 1), còn NIHSS 6–9 là COR 2b. ESO thân nền 2024 đặt vùng rõ ràng ở 7–10 và coi 0–6 là chưa đủ bằng chứng, nên đúng điểm 6 là chỗ hai hội tách nhau: đủ theo AHA, chưa đủ bằng chứng theo ESO. App hiện cả hai cách đọc thay vì chọn hộ ê-kíp. ' + REPERFUSION_WARNING,
         en: `pc-ASPECTS ${score}/10.`, emr: `pc-ASPECTS: ${score}/10.` };
     },
     info: {
       use: 'Định lượng tổn thương sớm tuần hoàn sau, hỗ trợ quyết định ở tắc động mạch thân nền.',
       limits: 'Hố sau nhiều nhiễu xương trên CT. Hành não không nằm trong thang. Điểm cao không làm tắc thân nền thành nhẹ.',
       how: 'Bắt đầu 10: trung não −2, cầu não −2 (bất kỳ phần nào, không theo bên), đồi thị, tiểu não và lãnh thổ PCA mỗi bên −1.',
-      source: 'Puetz V và cộng sự. Extent of hypoattenuation on CT angiography source images predicts functional outcome in basilar artery occlusion. Stroke. 2008;39:2485–2490; AHA/ASA Guideline 2026',
+      source: 'Puetz V và cộng sự. Stroke. 2008;39:2485–2490; AHA/ASA 2026; ESO tắc thân nền 2024',
       doi: '10.1161/STROKEAHA.107.511162'
     }
   },
@@ -2374,7 +2609,7 @@ const NEURO_CALCULATORS = [
     vi: 'ABCD² — Nguy cơ đột quỵ sớm sau cơn thiếu máu thoáng qua',
     en: 'ABCD² Score for Transient Ischaemic Attack',
     sub: 'Nguy cơ 2, 7 và 90 ngày theo Johnston 2007. Điểm thấp không phải lý do cho về: mọi TIA cần đánh giá chuyên khoa khẩn.',
-    guide: 'Johnston 2007 / ESO 2021',
+    guide: 'Johnston 2007 · ESO 2021, AHA/ASA 2026',
     kw: 'abcd2 tia con thieu mau thoang qua dapt chong ket tap tieu cau dot quy som',
     inputs: [
       { k: 'age', t: 'num', vi: 'Tuổi (A: ≥ 60 = 1đ)', en: 'Age', u: 'tuổi', r: { phys: [0, 120] } },
@@ -2401,8 +2636,8 @@ const NEURO_CALCULATORS = [
           ['D — Thời gian', d + 'đ'], ['D — Đái tháo đường', dm + 'đ']],
         vi: `Nguy cơ đột quỵ trong quần thể Johnston 2007: ${band[2]} trong 2 ngày, ${band[3]} trong 7 ngày, ${band[4]} trong 90 ngày. Điều trị hiện nay làm nguy cơ tuyệt đối thấp hơn các con số này. `
           + (total >= 4
-            ? 'ABCD² ≥ 4 là định nghĩa "TIA nguy cơ cao" trong CHANCE/POINT và khuyến cáo ESO 2021 về kháng kết tập tiểu cầu kép ngắn hạn khi không thuyên tắc từ tim; THALES dùng ngưỡng khác (≥ 6 hoặc hẹp ≥ 50%), nên app không gộp thành một luật duy nhất. '
-            : 'Điểm ≤ 3 vẫn gồm không ít người có hẹp cảnh hoặc rung nhĩ cần đánh giá sớm. ')
+            ? 'AHA/ASA 2026 khuyến cáo kháng kết tập tiểu cầu kép ngắn hạn (COR 1) khi ABCD² ≥4, bắt đầu trong 24 giờ và người bệnh không tiêu sợi huyết; app cố ý không in liều. Nhưng TIA nguy cơ cao của ESO rộng hơn điểm số này — hẹp động mạch lớn, hình ảnh dương tính, rung nhĩ hay TIA lặp lại đều nâng nguy cơ bất kể ABCD². '
+            : 'Điểm ≤3 vẫn gồm người có hẹp cảnh, rung nhĩ hay tổn thương trên MRI; TIA nguy cơ cao của ESO rộng hơn thang này, nên điểm thấp không hạ mức khẩn. ')
           + 'ESO 2021 khuyến cáo khám chuyên khoa trong 24 giờ và khuyến cáo không dùng ABCD² đơn độc để phân loại hay quyết định điều trị, nên app cố ý không hiện luật nhập viện hay cho về.',
         en: `ABCD2 = ${total}/7 (2-day ${band[2]}, 7-day ${band[3]}, 90-day ${band[4]}, Johnston 2007).`,
         emr: `ABCD2: ${total}/7 điểm (${band[0]}; 2 ngày ${band[2]}, 7 ngày ${band[3]}, 90 ngày ${band[4]}).` };
@@ -2448,7 +2683,7 @@ const NEURO_CALCULATORS = [
       return { val: 'mRS ' + bits.join(' → '), unit: '', lv: n <= 1 ? 'low' : n <= 2 ? 'moderate' : n <= 3 ? 'high' : 'very-high',
         bVi: s.pre != null && +s.pre <= 1 ? 'Nền 0–1 (tiêu chí thường gặp của EVT)' : 'Ghi rõ thời điểm chấm',
         parts: [['mRS trước đột quỵ', s.pre != null ? String(s.pre) : 'chưa chấm'], ['mRS hiện tại/kết cục', s.now != null ? String(s.now) : 'chưa chấm']],
-        vi: 'Quy ước thử nghiệm: 0–1 kết cục rất tốt, 0–2 độc lập chức năng, 0–3 thường dùng cho tắc thân nền và lõi lớn. Thang thô và thiên về đi lại, nhạy kém với nhận thức, ngôn ngữ, mệt mỏi và trầm cảm; phỏng vấn có cấu trúc cho đồng thuận tốt hơn ấn tượng chung. Không suy mRS từ NIHSS.',
+        vi: 'AHA/ASA 2026 không còn dùng mRS nền làm cửa sập: nền 2 trong 6 giờ với ASPECTS ≥6 là COR 2a, nền 3–4 là COR 2b, bên cạnh các bộ tiêu chí COR 1 quen thuộc đòi nền 0–1. Quy ước thử nghiệm: 0–1 kết cục rất tốt, 0–2 độc lập chức năng. Thang thô và thiên về đi lại, nhạy kém với nhận thức, ngôn ngữ, mệt mỏi và trầm cảm; phỏng vấn có cấu trúc cho đồng thuận tốt hơn ấn tượng chung. Không suy mRS từ NIHSS.',
         en: `mRS ${bits.join(', ')}.`, emr: `mRS: ${bits.join(', ')}.` };
     },
     info: {
@@ -2464,7 +2699,7 @@ const NEURO_CALCULATORS = [
     vi: 'ICH Score — Xuất huyết trong não tự phát',
     en: 'Intracerebral Hemorrhage Score (0–6)',
     sub: 'Tích hợp thể tích máu tụ ABC/2. Số tiên lượng từ năm 2001 và bị ảnh hưởng bởi quyết định rút lui điều trị sớm.',
-    guide: 'Hemphill 2001 / Kothari 1996',
+    guide: 'Hemphill 2001 · AHA/ASA ICH 2026, ESO/EANS 2025',
     kw: 'ich xuat huyet nao abc the tich mau tu hemphill nao that duoi leu',
     inputs: [
       { k: 'age', t: 'num', vi: 'Tuổi (≥ 80 = 1đ)', en: 'Age', u: 'tuổi', r: { phys: [0, 120] } },
@@ -2498,7 +2733,7 @@ const NEURO_CALCULATORS = [
         vi: (mort
           ? `Trong đoàn hệ xây dựng một trung tâm năm 2001 (152 người), điểm ${total} đi kèm tử vong 30 ngày ${mort}.`
           : 'Không người nào trong đoàn hệ gốc đạt 6 điểm, nên app không in một phần trăm bịa ra vẻ chính xác; tiên lượng rõ ràng rất xấu.')
-          + ' Con số nhóm này bị ảnh hưởng mạnh bởi rút lui điều trị sớm (tiên đoán tự ứng nghiệm) và không được dùng để gợi ý ngừng chăm sóc cho một người cụ thể. ABC/2 ước lượng quá cao với khối máu không đều hoặc nhiều thùy.',
+          + ' Con số nhóm này bị ảnh hưởng mạnh bởi rút lui điều trị sớm (tiên đoán tự ứng nghiệm). AHA/ASA xuất huyết não 2026 (17/12/2026) và ESO/EANS 2025 cùng hướng: không dùng một điểm số đơn độc để giới hạn điều trị, và chăm sóc tích cực ít nhất 48 giờ là hợp lý trước khi bàn giới hạn, trừ khi nguyện vọng người bệnh đã rõ. App không gắn cấp khuyến cáo (Class) cho các câu này vì chưa xác minh được trong văn bản gốc. ABC/2 ước lượng quá cao với khối máu không đều hoặc nhiều thùy.',
         en: `ICH Score ${total}/6, volume ${fmtNum(vol, 1)} mL.`,
         emr: `ICH Score: ${total}/6 (thể tích ${fmtNum(vol, 1)} mL theo ABC/2).` };
     },
@@ -2506,7 +2741,7 @@ const NEURO_CALCULATORS = [
       use: 'Phân tầng độ nặng ban đầu của xuất huyết trong não tự phát và chuẩn hóa trao đổi giữa các ê-kíp.',
       limits: 'Không áp tùy tiện cho xuất huyết chấn thương, u, dị dạng mạch hay chuyển dạng xuất huyết của nhồi máu. Một số máy tính trên mạng in 94% cho điểm 4; số đối chiếu được là 97%.',
       how: 'GCS 0–2, thể tích ≥ 30 mL 1, xuất huyết não thất 1, dưới lều 1, tuổi ≥ 80 1. Thể tích = A×B×C/2, với C đếm lát theo Kothari: lát trên 75% diện tích lớn nhất tính 1, 25–75% tính 0,5, dưới 25% bỏ.',
-      source: 'Hemphill JC 3rd và cộng sự. The ICH score. Stroke. 2001;32:891–897; Kothari RU và cộng sự. The ABCs of measuring intracerebral hemorrhage volumes. Stroke. 1996;27:1304–1305',
+      source: 'Hemphill JC 3rd và cộng sự. Stroke. 2001;32:891–897; Kothari RU và cộng sự. Stroke. 1996;27:1304–1305; AHA/ASA ICH Guideline 2026; ESO/EANS 2025',
       doi: ''
     }
   },
@@ -2515,7 +2750,7 @@ const NEURO_CALCULATORS = [
     vi: 'Hunt & Hess — Xuất huyết dưới nhện do phình mạch',
     en: 'Hunt and Hess Grading (I–V)',
     sub: 'Phân độ lâm sàng kinh điển. App không in phần trăm tử vong, vì số liệu lưu hành chênh nhau dữ dội theo thời đại.',
-    guide: 'Hunt & Hess 1968',
+    guide: 'Hunt & Hess 1968 · AHA SAH 2023, ESO 2026',
     kw: 'hunt hess xuat huyet duoi nhen sah phinh mach co that mach',
     inputs: [
       { k: 'g', t: 'radio', vi: 'Tình trạng lâm sàng', en: 'Clinical grade', opts: [
@@ -2545,7 +2780,7 @@ const NEURO_CALCULATORS = [
     vi: 'WFNS — Phân độ xuất huyết dưới nhện',
     en: 'World Federation of Neurological Surgeons Grading',
     sub: 'Chỉ cần GCS và khiếm khuyết khu trú lớn. GCS 15 kèm yếu cơ không có ô trong bảng gốc, và app nói thẳng điều đó.',
-    guide: 'WFNS 1988',
+    guide: 'WFNS 1988 · AHA SAH 2023, ESO 2026',
     kw: 'wfns xuat huyet duoi nhen sah gcs khiem khuyet van dong',
     inputs: [
       { k: 'gcs', t: 'num', vi: 'Tổng GCS thật', en: 'Glasgow Coma Scale', u: 'điểm', r: { phys: [3, 15] },
@@ -2571,7 +2806,7 @@ const NEURO_CALCULATORS = [
     },
     info: {
       use: 'Phân độ xuất huyết dưới nhện tái lập được hơn Hunt & Hess, dựa trên GCS.',
-      limits: 'Phụ thuộc hoàn toàn vào chất lượng và thời điểm chấm GCS. App ghi khiếm khuyết là "vận động/mất ngôn ngữ" vì các bản in khác nhau ở điểm này.',
+      limits: 'Phụ thuộc hoàn toàn vào chất lượng và thời điểm chấm GCS. WFNS sửa đổi chỉ được bàn trong bài học, app không chấm nó song song vì hai độ cùng tên trong hồ sơ là công thức gây nhầm. Bối cảnh điều trị theo AHA xuất huyết dưới nhện 2023 và ESO 2026.',
       how: 'I: GCS 15 không khiếm khuyết. II: 13–14 không khiếm khuyết. III: 13–14 có khiếm khuyết. IV: 7–12. V: 3–6.',
       source: 'Drake CG (chủ trì). Report of World Federation of Neurological Surgeons Committee on a Universal Subarachnoid Hemorrhage Grading Scale. J Neurosurg. 1988;68:985–986',
       doi: ''

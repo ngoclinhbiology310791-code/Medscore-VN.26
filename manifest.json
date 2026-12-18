@@ -1,7 +1,7 @@
 {
   "name": "MedScore VN — Thang Điểm Lâm Sàng",
   "short_name": "MedScore VN",
-  "description": "57 thang điểm và chỉ số lâm sàng: tim mạch, hô hấp, nội tiết, thận, hồi sức cấp cứu và đột quỵ thần kinh. Dùng offline, đơn vị SI, dữ liệu chỉ trên máy.",
+  "description": "58 thang điểm và chỉ số lâm sàng: tim mạch, hô hấp, nội tiết, thận, hồi sức cấp cứu và đột quỵ thần kinh. Dùng offline, đơn vị SI, dữ liệu chỉ trên máy.",
   "lang": "vi",
   "start_url": "./index.html",
   "scope": "./",
