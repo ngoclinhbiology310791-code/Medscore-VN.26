@@ -4,20 +4,826 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#06384a" />
-  <meta name="description" content="MedScore VN — thang điểm và chỉ số lâm sàng nội khoa, hồi sức cấp cứu và đột quỵ, dùng offline, đơn vị SI." />
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
-  <link rel="apple-touch-icon" href="assets/icon-192.png" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="MedScore VN" />
-  <title>MedScore VN — Thang điểm Lâm sàng</title>
-  <link rel="stylesheet" href="css/app.css" />
+  <title>MedScore VN 2026 — Thang điểm Lâm sàng Nội khoa</title>
+  <script>try{var t=localStorage.getItem("medscore_theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.dataset.theme="dark";}catch(e){}</script>
+  <style>
+    /* ========================================================================
+       1. DESIGN TOKENS & BASE RESET (100% OFFLINE VANILLA CSS)
+       ======================================================================== */
+    :root {
+      --primary: #0284c7;
+      --primary-dark: #0369a1;
+      --primary-soft: #e0f2fe;
+      --primary-bg: #f0f9ff;
+      --teal: #0d9488;
+      --teal-soft: #ccfbf1;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-sec: #475569;
+      --text-muted: #64748b;
+
+      --low-bg: #ecfdf5; --low-bd: #6ee7b7; --low-tx: #065f46; --low-badge: #d1fae5;
+      --mod-bg: #fffbeb; --mod-bd: #fcd34d; --mod-tx: #92400e; --mod-badge: #fef3c7;
+      --hi-bg: #fff7ed;  --hi-bd: #fdba74;  --hi-tx: #9a3412;  --hi-badge: #ffedd5;
+      --vh-bg: #fff1f2;  --vh-bd: #fda4af;  --vh-tx: #9f1239;  --vh-badge: #ffe4e6;
+      --inf-bg: #f0f9ff; --inf-bd: #7dd3fc; --inf-tx: #075985; --inf-badge: #e0f2fe;
+
+      --radius: 14px;
+      --radius-sm: 10px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hidden { display: none !important; }
+    button, input, select { font-family: inherit; }
+
+    /* ========================================================================
+       2. HOME / DIRECTORY VIEW (MOBILE-FIRST)
+       ======================================================================== */
+    .home-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+    .home-header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 14px 10px;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--teal));
+      color: #fff;
+      font-weight: 800;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 18px; font-weight: 800; margin: 0; line-height: 1.15; }
+    .brand-title span { color: var(--primary); }
+    .brand-sub { font-size: 12px; color: var(--text-muted); margin: 2px 0 0; }
+    .badge-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--teal-soft);
+      color: #115e59;
+      white-space: nowrap;
+    }
+
+    /* Search box (font-size >= 16px to prevent mobile zoom) */
+    .search-wrap { position: relative; margin-bottom: 10px; }
+    .search-icon {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 16px;
+      pointer-events: none;
+    }
+    .search-input {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 40px 10px 38px;
+      font-size: 16px;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .search-input:focus { background: #fff; border-color: var(--primary); }
+    .search-clear {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 34px;
+      height: 34px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 16px;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    /* Filter Chips */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .filter-bar::-webkit-scrollbar { display: none; }
+    .chip {
+      flex-shrink: 0;
+      min-height: 36px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--text-sec);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* Directory Grid */
+    .home-main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 14px 14px 40px;
+    }
+    .list-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+    .calc-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .calc-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: border-color 0.15s, transform 0.12s;
+    }
+    .calc-card:active { transform: scale(0.99); border-color: var(--primary); }
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .spec-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .spec-cardio { background: #ffe4e6; color: #be123c; }
+    .spec-pulm { background: #e0f2fe; color: #0369a1; }
+    .spec-endo { background: #f3e8ff; color: #7e22ce; }
+    .spec-nephro { background: #ccfbf1; color: #0f766e; }
+
+    .fav-btn {
+      width: 36px;
+      height: 36px;
+      margin: -6px -6px 0 0;
+      border: none;
+      background: transparent;
+      font-size: 20px;
+      color: #cbd5e1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .fav-btn.is-fav { color: #f59e0b; }
+    .card-title-vi { font-size: 15px; font-weight: 700; color: var(--text); margin: 0; }
+    .card-title-en { font-size: 12px; font-weight: 600; color: var(--primary); margin: 2px 0 0; }
+    .card-desc {
+      font-size: 12.5px;
+      color: var(--text-sec);
+      margin: 6px 0 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .card-foot {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid #f1f5f9;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .card-foot-cta { color: var(--primary); font-weight: 700; }
+
+    .empty-box {
+      text-align: center;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 40px 20px;
+    }
+
+    /* ========================================================================
+       3. FULL-SCREEN CALCULATOR VIEW (MOBILE-FIRST NATIVE APP UX)
+       ======================================================================== */
+    .calc-view {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+
+    /* Sticky Top App Bar (56px) */
+    .calc-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 58px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+      gap: 6px;
+      box-shadow: var(--shadow-sm);
+    }
+    .topbar-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 10px;
+      border: none;
+      background: transparent;
+      color: var(--primary);
+      font-size: 15px;
+      font-weight: 700;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .topbar-btn:active { background: var(--primary-bg); }
+    .topbar-title-wrap {
+      flex: 1;
+      min-width: 0;
+      text-align: center;
+    }
+    .topbar-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin: 0;
+    }
+    .topbar-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin: 0;
+    }
+    .topbar-actions { display: flex; align-items: center; flex-shrink: 0; }
+
+    /* Scrollable Body */
+    .calc-body {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 12px 115px; /* generous bottom padding for sticky bar */
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Info Banner */
+    .calc-info-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+    .info-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    .guideline-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: var(--text-sec);
+    }
+    .info-desc { font-size: 13px; color: var(--text-sec); margin: 0; }
+
+    /* Vertical Single-Column Inputs */
+    .inputs-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+    .input-card {
+      width: 100%;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 14px;
+    }
+    .input-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .lbl-vi { display: block; font-size: 14.5px; font-weight: 700; color: var(--text); }
+    .lbl-en { display: block; font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+
+    /* Numeric Input + Inline Unit Toggle */
+    .num-row {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .num-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 48px;
+      padding: 10px 14px;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text);
+      background: #f8fafc;
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      outline: none;
+    }
+    .num-input:focus { background: #fff; border-color: var(--primary); }
+    .unit-btn {
+      min-height: 48px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid #7dd3fc;
+      background: var(--primary-bg);
+      color: var(--primary-dark);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .unit-btn:active { background: var(--primary-soft); }
+    .unit-static {
+      min-height: 48px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      background: #f1f5f9;
+      color: var(--text-sec);
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+
+    /* Checkbox Tappable Card (min-height 48px) */
+    .chk-card {
+      width: 100%;
+      min-height: 54px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .chk-card.checked {
+      background: var(--primary-bg);
+      border-color: var(--primary);
+    }
+    .chk-box {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      border: 2px solid var(--border-strong);
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 800;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .chk-card.checked .chk-box {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+    .chk-text { flex: 1; min-width: 0; }
+    .pts-pill {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      color: var(--text-sec);
+      flex-shrink: 0;
+    }
+    .chk-card.checked .pts-pill { background: var(--primary-soft); color: var(--primary-dark); }
+
+    /* Radio Vertical Stacked Buttons */
+    .radio-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .radio-stack.row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .radio-btn {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-strong);
+      background: #fff;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: all 0.12s;
+    }
+    .radio-btn.selected {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    /* Select Dropdown */
+    .select-input {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 12px;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+      background: #f8fafc;
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      outline: none;
+    }
+    .select-input:focus { background: #fff; border-color: var(--primary); }
+
+    /* Slider */
+    .slider-val {
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    input[type="range"] {
+      width: 100%;
+      height: 36px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* ========================================================================
+       4. RESULT & RECOMMENDATION CARD + KDIGO MATRIX
+       ======================================================================== */
+    .result-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 16px;
+      box-shadow: var(--shadow-md);
+      scroll-margin-top: 72px;
+    }
+    .risk-low { border-color: var(--low-bd); background: linear-gradient(180deg, var(--low-bg) 0%, #fff 45%); }
+    .risk-moderate { border-color: var(--mod-bd); background: linear-gradient(180deg, var(--mod-bg) 0%, #fff 45%); }
+    .risk-high { border-color: var(--hi-bd); background: linear-gradient(180deg, var(--hi-bg) 0%, #fff 45%); }
+    .risk-very-high { border-color: var(--vh-bd); background: linear-gradient(180deg, var(--vh-bg) 0%, #fff 45%); }
+    .risk-info { border-color: var(--inf-bd); background: linear-gradient(180deg, var(--inf-bg) 0%, #fff 45%); }
+
+    .res-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .res-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+    .risk-badge {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 11px;
+      border-radius: 999px;
+    }
+    .badge-low { background: var(--low-badge); color: var(--low-tx); }
+    .badge-moderate { background: var(--mod-badge); color: var(--mod-tx); }
+    .badge-high { background: var(--hi-badge); color: var(--hi-tx); }
+    .badge-very-high { background: var(--vh-badge); color: var(--vh-tx); }
+    .badge-info { background: var(--inf-badge); color: var(--inf-tx); }
+
+    .res-val-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
+    .res-val { font-size: 38px; font-weight: 900; line-height: 1.05; letter-spacing: -0.02em; }
+    .val-low { color: var(--low-tx); }
+    .val-moderate { color: var(--mod-tx); }
+    .val-high { color: var(--hi-tx); }
+    .val-very-high { color: var(--vh-tx); }
+    .val-info { color: var(--inf-tx); }
+    .res-unit { font-size: 14px; font-weight: 700; color: var(--text-sec); }
+
+    .res-vi { font-size: 14.5px; font-weight: 600; color: var(--text); margin: 0 0 6px; }
+    .res-en { font-size: 12.5px; color: var(--text-muted); font-style: italic; margin: 0; }
+    .res-extra {
+      margin-top: 12px;
+      padding: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 13px;
+      color: var(--text-sec);
+    }
+
+    .copy-btn {
+      margin-top: 16px;
+      width: 100%;
+      min-height: 50px;
+      border: none;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .copy-btn:active { background: var(--primary-dark); transform: scale(0.99); }
+
+    /* KDIGO Visual Matrix */
+    .kdigo-tbl { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 8px; text-align: center; }
+    .kdigo-tbl th, .kdigo-tbl td { border: 1px solid #fff; padding: 6px 4px; font-weight: 700; }
+    .kdigo-tbl th { background: #e2e8f0; color: #334155; }
+    .km-0 { background: #86efac; color: #064e3b; }
+    .km-1 { background: #fde047; color: #713f12; }
+    .km-2 { background: #fdba74; color: #7c2d12; }
+    .km-3 { background: #fca5a5; color: #7f1d1d; }
+    .km-active { outline: 3px solid #0f172a; outline-offset: -3px; transform: scale(1.03); }
+
+    /* ========================================================================
+       5. STICKY BOTTOM LIVE-SCORE BAR (MOBILE < 1024px)
+       ======================================================================== */
+    .bottom-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 45;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(8px);
+      border-top: 2px solid var(--border);
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.1);
+    }
+    .bb-left { min-width: 0; flex: 1; }
+    .bb-score-row { display: flex; align-items: baseline; gap: 6px; }
+    .bb-val { font-size: 22px; font-weight: 900; line-height: 1.1; }
+    .bb-unit { font-size: 12px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bb-badge {
+      display: inline-block;
+      margin-top: 3px;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bb-btn {
+      min-height: 44px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .bb-btn:active { background: var(--primary-dark); }
+
+    /* Toast & Footer */
+    .toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      white-space: nowrap;
+    }
+    .disclaimer {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px 14px 28px;
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    /* ========================================================================
+       6. DESKTOP & TABLET RESPONSIVENESS
+       ======================================================================== */
+    @media (min-width: 640px) {
+      .calc-grid { grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    }
+    @media (min-width: 1024px) {
+      .calc-grid { grid-template-columns: repeat(3, 1fr); }
+      .calc-body {
+        display: grid;
+        grid-template-columns: 7fr 5fr;
+        align-items: start;
+        gap: 20px;
+        padding: 20px 20px 60px;
+      }
+      .calc-left-col { display: flex; flex-direction: column; gap: 14px; }
+      .calc-right-col { position: sticky; top: 76px; }
+      .bottom-bar { display: none !important; }
+      .toast { bottom: 24px; }
+    }
+  
+    /* === 2026 MOBILE-FIRST & PWA OVERRIDES (tap >=52px, no sideways scroll) === */
+    html, body { overflow-x: hidden; max-width: 100%; }
+    img, table { max-width: 100%; }
+    button, .chip, .radio-btn, .chk-card, .bb-btn, .copy-btn, .topbar-btn, select.num-input, input.num-input, .search-input { min-height: 52px; }
+    .fav-btn { min-width: 52px; min-height: 52px; }
+    .search-clear { min-width: 48px; min-height: 48px; }
+    .install-btn { min-height: 52px; padding: 10px 16px; border: none; border-radius: 999px; background: linear-gradient(135deg,#0d9488,#0284c7); color:#fff; font-weight:700; font-size:14px; cursor:pointer; box-shadow: 0 2px 8px rgba(2,132,199,.35); }
+    .install-btn:active { transform: scale(.97); }
+    .dl-zip-btn { display:inline-flex; align-items:center; justify-content:center; min-height:52px; padding:10px 18px; border-radius:999px; background:#06384a; color:#fff; font-weight:700; font-size:14px; text-decoration:none; }
+    @media (max-width: 480px) { .res-val { font-size: 40px; } }
+    .filter-bar { flex-wrap: wrap; overflow-x: visible; }
+
+    /* === NÂNG CẤP: gọn, đêm, lối tắt, ghim, lịch sử, đổi đơn vị === */
+    :root{color-scheme:light}
+    html[data-theme="dark"]{color-scheme:dark;--primary:#38bdf8;--primary-dark:#7dd3fc;--primary-soft:#0c2d42;--primary-bg:#0b2536;--teal:#2dd4bf;--teal-soft:#123a36;--bg:#0b1220;--surface:#131e2e;--border:#24344a;--border-strong:#33465f;--text:#e8eef6;--text-sec:#b6c3d4;--text-muted:#8fa1b5;--low-bg:#0c2b21;--mod-bg:#33270c;--hi-bg:#38200f;--vh-bg:#381420;--inf-bg:#0b2536;--shadow-sm:none;--shadow-md:0 4px 14px rgba(0,0,0,.35)}
+    html[data-theme="dark"] .chip,html[data-theme="dark"] .radio-btn,html[data-theme="dark"] .empty-box,html[data-theme="dark"] .chk-box{background:var(--surface)}
+    html[data-theme="dark"] .search-input:focus,html[data-theme="dark"] .num-input:focus,html[data-theme="dark"] .select-input:focus{background:var(--surface)}
+    html[data-theme="dark"] .num-input,html[data-theme="dark"] .select-input{background:#0e1828}
+    html[data-theme="dark"] .guideline-tag,html[data-theme="dark"] .unit-static,html[data-theme="dark"] .pts-pill,html[data-theme="dark"] .res-extra{background:#0e1828}
+    html[data-theme="dark"] .bottom-bar{background:rgba(19,30,46,.97)}
+    html[data-theme="dark"] .risk-low,html[data-theme="dark"] .risk-moderate,html[data-theme="dark"] .risk-high,html[data-theme="dark"] .risk-very-high,html[data-theme="dark"] .risk-info{background:var(--surface)}
+    html[data-theme="dark"] .card-foot{border-top-color:var(--border)}
+    .home-header-inner{padding:8px 12px 8px}.brand-row{margin-bottom:7px}.brand-logo{width:34px;height:34px;border-radius:10px;font-size:14px}
+    .brand-title{font-size:16px}.search-wrap{margin-bottom:7px}.search-input{min-height:44px}
+    .home-main{padding:10px 12px 32px}.calc-grid{gap:8px}.calc-card{padding:10px 12px}
+    .card-desc{-webkit-line-clamp:1}.card-foot{margin-top:6px;padding-top:6px}
+    .calc-body{padding:10px 10px 108px;gap:10px}.input-card{padding:10px 12px}.chk-card{padding:9px 12px;min-height:48px}
+    .inputs-stack{gap:8px}.calc-info-card{padding:10px 12px}.result-card{padding:14px}
+    .tool-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+    .tool-btn{min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font-weight:700;font-size:13px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+    .sit-bar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+    .sit-btn{min-height:38px;padding:5px 11px;border-radius:999px;border:1.5px solid var(--border-strong);background:var(--surface);color:var(--text);font-size:13px;font-weight:700;cursor:pointer}
+    .sit-btn.active{background:#be123c;border-color:#be123c;color:#fff}
+    .quick-sec{margin:0 0 10px}.quick-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800;margin-bottom:6px}
+    .quick-head button{border:none;background:none;color:var(--primary);font-weight:700;cursor:pointer;min-height:32px}
+    .quick-row{display:flex;gap:6px;flex-wrap:wrap}
+    .quick-chip{min-height:38px;padding:5px 11px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:12.5px;font-weight:700;cursor:pointer;text-align:left}
+    .quick-chip small{display:block;color:var(--text-muted);font-weight:600}
+    .spec-acute{background:#fee2e2;color:#991b1b}.spec-gastro{background:#fef3c7;color:#92400e}.spec-geriatric{background:#e0e7ff;color:#3730a3}
+    html[data-theme="dark"] .spec-acute{background:#3b1620;color:#fda4af}html[data-theme="dark"] .spec-gastro{background:#3a2c10;color:#fcd34d}html[data-theme="dark"] .spec-geriatric{background:#232a4d;color:#a5b4fc}
+    html[data-theme="dark"] .spec-cardio{background:#3b1620;color:#fda4af}html[data-theme="dark"] .spec-pulm{background:#0c2d42;color:#7dd3fc}
+    html[data-theme="dark"] .spec-endo{background:#2e1a47;color:#d8b4fe}html[data-theme="dark"] .spec-nephro{background:#123a36;color:#5eead4}
+    .res-source{font-size:12px;color:var(--text-muted);margin-top:8px}
+    .conv-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;margin-bottom:10px}
+    .conv-box summary{font-weight:800;font-size:13.5px;cursor:pointer;min-height:32px}
+    .conv-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+    .conv-out{grid-column:1/-1;font-weight:800;color:var(--primary-dark);font-size:15px}
+    @media(min-width:640px){.calc-grid{gap:10px}}
+
+    /* === GỌN ĐIỆN THOẠI: tab chuyên khoa 3×2, danh sách hàng mỏng, đỡ kéo === */
+    .home-header-inner{padding:8px 10px 8px}
+    .brand-row{margin-bottom:6px}
+    .brand-logo{width:32px;height:32px;font-size:13px;border-radius:9px}
+    .brand-title{font-size:15.5px}.brand-sub{font-size:11px;margin-top:0}
+    .head-actions{display:flex;gap:5px;align-items:center;flex-shrink:0}
+    .head-actions .tool-btn{min-height:34px;padding:4px 10px;font-size:12.5px}
+    .search-wrap{margin-bottom:7px}
+    .search-input{min-height:42px;padding:8px 38px 8px 36px;border-radius:11px}
+    button.chip{min-height:40px}
+    .filter-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;overflow:visible;padding:0}
+    .chip{padding:5px 4px;font-size:13px;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+    .chip-n{font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:999px;background:var(--primary-soft);color:var(--primary-dark)}
+    .chip.active .chip-n{background:rgba(255,255,255,.25);color:#fff}
+    .home-main{padding:8px 10px 28px}
+    .sit-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+    .sit-btn{min-height:36px;padding:4px 2px;font-size:12.5px;border-radius:10px;white-space:nowrap}
+    .quick-sec{margin-bottom:8px}.quick-head{margin-bottom:4px}
+    .conv-box{padding:7px 11px;margin-bottom:8px}
+    .list-meta{margin-bottom:6px}
+    .calc-grid{gap:6px}
+    .calc-card{flex-direction:row;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 11px;border-radius:12px;min-height:58px}
+    .card-main{flex:1;min-width:0;display:block}
+    .card-title-vi{display:block;font-size:14.5px;line-height:1.25}
+    .card-desc{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;margin-top:2px}
+    .card-guide{display:block;font-size:10.5px;font-weight:700;color:var(--text-muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .card-chev{font-size:22px;line-height:1;color:var(--primary);font-weight:700;flex-shrink:0}
+    @media(min-width:640px){.filter-bar{grid-template-columns:repeat(6,1fr)}.sit-bar{grid-template-columns:repeat(7,1fr)}}
+    @media(min-width:1024px){.calc-grid{grid-template-columns:repeat(3,1fr)}}
+</style>
 </head>
 <body>
 
-  <!-- ======================== 1. TRANG CHỦ ======================== -->
+  <!-- ======================== 1. HOME / LIST VIEW ======================== -->
   <div id="homeView">
     <header class="home-header">
       <div class="home-header-inner">
@@ -25,86 +831,57 @@
           <div class="brand-left">
             <div class="brand-logo">M+</div>
             <div>
-              <h1 class="brand-title">MedScore VN</h1>
-              <p class="brand-sub" id="brandSub">Thang điểm lâm sàng • Song ngữ Anh – Việt</p>
+              <h1 class="brand-title">MedScore VN <span>2026</span></h1>
+              <p class="brand-sub"><span id="brandCount">42</span> thang Nội khoa • Anh – Việt</p>
             </div>
           </div>
-          <div class="brand-actions">
-            <span class="badge-pill">Offline</span>
-            <button id="learnBtn" class="icon-btn" type="button" onclick="openLibrary()"
-              aria-label="Thư viện học: chuỗi quyết định và bài học của từng thang" title="Học tập">
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5 8.2 4.4 5 4.6v13.2c3.2-.2 5.5.4 7 1.9 1.5-1.5 3.8-2.1 7-1.9V4.6c-3.2-.2-5.5.4-7 1.9z"/><path d="M12 6.5v13.2"/></svg>
-            </button>
-            <button id="favBtn" class="icon-btn" type="button" onclick="showFavorites()"
-              aria-label="Thang điểm yêu thích" aria-pressed="false" title="Yêu thích">
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path class="star-path" d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/></svg>
-              <span id="favCount" class="icon-count hidden"></span>
-            </button>
-            <button id="searchBtn" class="icon-btn" type="button" onclick="openSearch()"
-              aria-label="Tìm kiếm trong tất cả thang điểm" aria-expanded="false" title="Tìm kiếm ( / )">
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3L21 21"/></svg>
-            </button>
+          <div class="head-actions">
+            <button id="installBtn" class="tool-btn hidden" type="button">⬇ Cài app</button>
+            <button class="tool-btn" id="themeBtn" onclick="toggleTheme()" aria-label="Chế độ đêm">🌙</button>
           </div>
         </div>
-
-        <button id="installBtn" class="install-btn hidden" type="button">⬇ Cài app MedScore VN</button>
+        <div id="filterBar" class="filter-bar"></div>
       </div>
     </header>
-
-    <!-- Chỉ sáu tab chuyên khoa mới dính khi cuộn; thương hiệu cuộn đi.
-         Tìm kiếm nằm trong nút kính lúp ở hàng trên cùng, nhưng khi mở thì
-         ô nhập hiện trong thanh dính này, nên chữ đang tìm không bao giờ
-         bị giấu mất khỏi màn hình. -->
-    <div class="sticky-bar">
-      <div class="sticky-bar-inner">
-        <div id="searchRow" class="search-row hidden">
-          <div class="search-wrap">
-            <span class="search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3L21 21"/></svg></span>
-            <input id="searchInput" class="search-input" type="search" autocomplete="off" enterkeyhint="search"
-              aria-label="Tìm trong tất cả thang điểm"
-              placeholder="Tìm trong cả 58 thang: NIHSS, eGFR, khí máu..." />
-            <button id="clearSearchBtn" class="search-clear hidden" onclick="clearSearch()" aria-label="Xóa chữ tìm">✕</button>
-          </div>
-          <button class="search-cancel" type="button" onclick="closeSearch()">Đóng</button>
-        </div>
-
-        <div id="filterBar" class="filter-bar" aria-label="Lọc theo chuyên khoa"></div>
-      </div>
-    </div>
 
     <main class="home-main">
-      <section id="bundleSection" aria-label="Lối tắt theo tình huống lâm sàng">
-        <h2 class="bundle-title">Lối tắt tình huống</h2>
-        <div id="bundleGrid" class="bundle-pills"></div>
-      </section>
-
-      <h2 class="section-title" id="calcSectionTitle">Thang điểm</h2>
+      <section id="historySec" class="quick-sec hidden"><div class="quick-head"><span>🕘 Tính gần đây</span><button onclick="clearHistory()">Xóa lịch sử</button></div><div id="historyRow" class="quick-row"></div></section>
+      <details class="conv-box"><summary>⇄ Đổi đơn vị nhanh (mmol/L ⇄ mg/dL…)</summary>
+        <div class="conv-grid">
+          <select id="convType" class="select-input" onchange="runConvert()">
+            <option value="glu">Glucose mmol/L → mg/dL</option><option value="gluR">Glucose mg/dL → mmol/L</option>
+            <option value="chol">Cholesterol mmol/L → mg/dL</option><option value="cholR">Cholesterol mg/dL → mmol/L</option>
+            <option value="tg">Triglycerid mmol/L → mg/dL</option><option value="tgR">Triglycerid mg/dL → mmol/L</option>
+            <option value="cr">Creatinine µmol/L → mg/dL</option><option value="crR">Creatinine mg/dL → µmol/L</option>
+            <option value="bili">Bilirubin µmol/L → mg/dL</option><option value="biliR">Bilirubin mg/dL → µmol/L</option>
+            <option value="alb">Albumin g/L → g/dL</option><option value="albR">Albumin g/dL → g/L</option>
+            <option value="urea">Urea mmol/L → BUN mg/dL</option><option value="bun">BUN mg/dL → Urea mmol/L</option>
+          </select>
+          <input id="convVal" class="num-input" type="number" inputmode="decimal" step="any" value="7" oninput="runConvert()" aria-label="Giá trị cần đổi" />
+          <div id="convOut" class="conv-out"></div>
+        </div>
+      </details>
       <div class="list-meta">
         <span id="resultCount"></span>
-        <span>Đơn vị SI mặc định (mmol/L, µmol/L)</span>
+        <span>SI: mmol/L, µmol/L</span>
       </div>
       <div id="calcGrid" class="calc-grid"></div>
-      <div id="emptyState" class="empty-box hidden"></div>
+      <div id="emptyState" class="empty-box hidden">
+        <div style="font-size:32px;margin-bottom:8px;">📋</div>
+        <div style="font-weight:700;margin-bottom:4px;">Chưa có thang điểm trong mục này</div>
+        <div style="font-size:13px;color:#64748b;margin-bottom:14px;">Chọn một chuyên khoa khác ở trên để xem các thang điểm.</div>
+        <button class="bb-btn" onclick="resetFilters()">Về tab Tim mạch</button>
+      </div>
     </main>
 
-    <footer class="disclaimer" id="homeDisclaimer"></footer>
+    <footer class="disclaimer">
+      <strong>MedScore VN 2026</strong> — Công cụ hỗ trợ quyết định lâm sàng (ESC • GOLD • KDIGO • ADA • RCP NEWS2 2017 • Sepsis-3 2016 • OPTN MELD 3.0 2023). Mỗi thang ghi nguồn tham chiếu, kèm năm ban hành/cập nhật khi có khuyến cáo hoặc tác giả xác định. Kết quả chỉ hỗ trợ quyết định lâm sàng, không thay thế phán đoán chuyên môn của bác sĩ và cần đối chiếu với bệnh cảnh cụ thể.
+    </footer>
   </div>
 
-  <!-- ======================== 2. GÓI TÌNH HUỐNG ======================== -->
-  <div id="bundleView" class="hidden">
-    <header class="calc-topbar">
-      <button class="topbar-btn" onclick="closeBundle()">← Quay lại</button>
-      <div class="topbar-title-wrap">
-        <h2 id="bundleTitle" class="topbar-title"></h2>
-        <p id="bundleTitleEn" class="topbar-sub"></p>
-      </div>
-      <div class="topbar-actions"><span class="topbar-spacer"></span></div>
-    </header>
-    <main class="home-main" id="bundleBody"></main>
-  </div>
-
-  <!-- ======================== 3. MÀN HÌNH TÍNH ======================== -->
+  <!-- ======================== 2. FULL-SCREEN CALCULATOR VIEW ======================== -->
   <div id="calcView" class="calc-view hidden">
+    <!-- Sticky Top Header (58px) -->
     <header class="calc-topbar">
       <button class="topbar-btn" onclick="closeCalculator()">← Quay lại</button>
       <div class="topbar-title-wrap">
@@ -112,13 +889,11 @@
         <p id="topTitleEn" class="topbar-sub"></p>
       </div>
       <div class="topbar-actions">
-        <button class="topbar-btn" onclick="resetCurrentCalculator()" title="Xóa nhập liệu của thang này">↺</button>
-        <button id="topFavBtn" class="topbar-btn" onclick="toggleCurrentFavorite()" title="Yêu thích" style="font-size:20px;">☆</button>
+        <button class="topbar-btn" onclick="resetCurrentCalculator()" title="Làm mới">↺</button>
       </div>
     </header>
 
-    <nav id="bundleNav" class="bundle-nav hidden" aria-label="Điều hướng trong gói tình huống"></nav>
-
+    <!-- Scrollable Body -->
     <div class="calc-body">
       <div class="calc-left-col">
         <div class="calc-info-card">
@@ -127,28 +902,33 @@
             <span id="detailGuideline" class="guideline-tag"></span>
           </div>
           <p id="detailSubtitle" class="info-desc"></p>
-          <div class="info-progress-row">
-            <div id="calcProgress" class="calc-progress" aria-live="polite"></div>
-            <a id="calcLearnLink" class="learn-link" href="#/learn">
-              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5 8.2 4.4 5 4.6v13.2c3.2-.2 5.5.4 7 1.9 1.5-1.5 3.8-2.1 7-1.9V4.6c-3.2-.2-5.5.4-7 1.9z"/><path d="M12 6.5v13.2"/></svg>
-              Học thêm về thang này
-            </a>
-          </div>
-          <details id="calcInfoDetails" class="info-details">
-            <summary>Khi nào dùng, giới hạn, cách tính và nguồn</summary>
-            <div id="calcInfoBody"></div>
-          </details>
         </div>
 
+        <!-- Strictly Vertical Single-Column Inputs -->
         <div id="calcInputs" class="inputs-stack"></div>
-        <div id="chkReviewBox"></div>
       </div>
 
+      <!-- Result & Clinical Recommendation Card -->
       <div class="calc-right-col">
-        <div id="resultCard" class="result-card" aria-live="polite"></div>
+        <div id="resultCard" class="result-card">
+          <div class="res-top">
+            <span class="res-label">Kết quả & Phiên giải (Result)</span>
+            <span id="riskBadge" class="risk-badge"></span>
+          </div>
+          <div class="res-val-row">
+            <div id="resultValue" class="res-val">--</div>
+            <div id="resultUnit" class="res-unit"></div>
+          </div>
+          <p id="resultSummaryVi" class="res-vi"></p>
+          <p id="resultSummaryEn" class="res-en"></p>
+          <div id="resultExtra" class="res-extra hidden"></div>
+          <p id="resultSource" class="res-source"></p>
+          <button class="copy-btn" onclick="copyEmrResult()">📋 Sao chép kết quả (Copy to EMR)</button>
+        </div>
       </div>
     </div>
 
+    <!-- Sticky Bottom Live-Score Bar (Mobile < 1024px) -->
     <div id="bottomBar" class="bottom-bar">
       <div class="bb-left">
         <div class="bb-score-row">
@@ -161,34 +941,1461 @@
     </div>
   </div>
 
-  <!-- ======================== 4. HỌC TẬP ========================
-       Một khung dùng chung cho thư viện, bài học của từng thang và chuỗi
-       quyết định. Nội dung nằm ở js/learn.js và chỉ được tải khi người
-       dùng thật sự mở phần học. -->
-  <div id="learnView" class="hidden">
-    <header class="calc-topbar learn-topbar">
-      <button class="topbar-btn" onclick="learnBack()">← Quay lại</button>
-      <div class="topbar-title-wrap">
-        <h2 id="learnTitle" class="topbar-title"></h2>
-        <p id="learnTitleEn" class="topbar-sub"></p>
-      </div>
-      <div class="topbar-actions">
-        <button id="learnHomeBtn" class="topbar-btn hidden" onclick="goHomeFromLearn()" title="Về trang chủ" aria-label="Về trang chủ">
-          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/></svg>
-        </button>
-        <button id="learnLibraryBtn" class="topbar-btn" onclick="openLibrary()" title="Thư viện học" aria-label="Thư viện học">
-          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5 8.2 4.4 5 4.6v13.2c3.2-.2 5.5.4 7 1.9 1.5-1.5 3.8-2.1 7-1.9V4.6c-3.2-.2-5.5.4-7 1.9z"/><path d="M12 6.5v13.2"/></svg>
-        </button>
-      </div>
-    </header>
-    <main id="learnBody"></main>
-  </div>
+  <!-- Toast & Hidden Clipboard Helper -->
+  <div id="toast" class="toast hidden"></div>
+  <textarea id="copyHelper" style="position:fixed;left:-9999px;top:0;" aria-hidden="true"></textarea>
 
-  <div id="toast" class="toast hidden" role="status"></div>
-  <textarea id="copyHelper" style="position:fixed;left:-9999px;top:0;" aria-hidden="true" tabindex="-1"></textarea>
-  <section id="printArea" aria-hidden="true"></section>
+<script>
+// ============================================================================
+// 1. UTILITIES & CONSTANTS
+// ============================================================================
+const SPEC_META = {
+  cardio: { label: 'Tim mạch', en: 'Cardiology', cls: 'spec-cardio' },
+  pulm:   { label: 'Hô hấp', en: 'Pulmonology', cls: 'spec-pulm' },
+  endo:   { label: 'Nội tiết', en: 'Endocrinology', cls: 'spec-endo' },
+  nephro: { label: 'Thận', en: 'FENa: Espinel 1976; Thận học', cls: 'spec-nephro' },
+  acute: { label: 'Cấp cứu', en: 'Acute Care', cls: 'spec-acute' },
+  gastro: { label: 'Tiêu hóa – Gan', en: 'Gastroenterology', cls: 'spec-gastro' }
+};
 
-  <script src="js/logic.js"></script>
-  <script src="js/app.js"></script>
+function stripVN(s) {
+  return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => t.classList.add('hidden'), 2200);
+}
+
+// ============================================================================
+// 2. VALIDATED CLINICAL ALGORITHMS
+// ============================================================================
+function calcSCORE2Model(age, sex, smoke, sbp, tc, hdl, region) {
+  const a = Math.max(40, Math.min(89, age));
+  const s = Math.max(100, Math.min(200, sbp));
+  const t = Math.max(3.0, Math.min(10.0, tc));
+  const h = Math.max(0.7, Math.min(2.5, hdl));
+  const sm = smoke ? 1 : 0;
+  let uncal = 0, s1 = 0, s2 = 1;
+
+  if (a < 70) {
+    const ca = (a - 60) / 5, cs = (s - 120) / 20, ct = t - 6, ch = (h - 1.3) / 0.5;
+    if (sex === 'male') {
+      const x = 0.3742*ca + 0.6012*sm + 0.2777*cs + 0.1458*ct - 0.2698*ch - 0.0755*ca*sm - 0.0255*ca*cs - 0.0281*ca*ct + 0.0426*ca*ch;
+      uncal = 1 - Math.pow(0.9605, Math.exp(x));
+      [s1, s2] = ({ low:[-0.5699,0.7476], moderate:[-0.1565,0.8009], high:[0.3207,0.9360], 'very-high':[0.5836,0.8294] })[region] || [-0.5699,0.7476];
+    } else {
+      const x = 0.4648*ca + 0.7744*sm + 0.3131*cs + 0.1002*ct - 0.2606*ch - 0.1088*ca*sm - 0.0277*ca*cs - 0.0226*ca*ct + 0.0613*ca*ch;
+      uncal = 1 - Math.pow(0.9776, Math.exp(x));
+      [s1, s2] = ({ low:[-0.7380,0.7019], moderate:[-0.3143,0.7701], high:[0.5710,0.9369], 'very-high':[0.9412,0.8329] })[region] || [-0.7380,0.7019];
+    }
+  } else {
+    const ca = a - 73, cs = s - 150, ct = t - 6, ch = h - 1.4;
+    if (sex === 'male') {
+      const x = 0.0634*ca + 0.3524*sm + 0.0094*cs + 0.0850*ct - 0.3564*ch - 0.0247*ca*sm - 0.0005*ca*cs + 0.0073*ca*ct + 0.0091*ca*ch;
+      uncal = 1 - Math.pow(0.7576, Math.exp(x - 0.0929));
+      [s1, s2] = ({ low:[-0.34,1.19], moderate:[0.01,1.25], high:[0.08,1.15], 'very-high':[0.05,0.70] })[region] || [-0.34,1.19];
+    } else {
+      const x = 0.0789*ca + 0.4921*sm + 0.0102*cs + 0.0605*ct - 0.3040*ch - 0.0255*ca*sm - 0.0004*ca*cs - 0.0009*ca*ct + 0.0154*ca*ch;
+      uncal = 1 - Math.pow(0.8082, Math.exp(x - 0.229));
+      [s1, s2] = ({ low:[-0.52,1.01], moderate:[-0.10,1.10], high:[0.38,1.09], 'very-high':[0.38,0.69] })[region] || [-0.52,1.01];
+    }
+  }
+  uncal = Math.max(0.0001, Math.min(0.9999, uncal));
+  return Math.max(0.1, Math.min(99, (1 - Math.exp(-Math.exp(s1 + s2 * Math.log(-Math.log(1 - uncal))))) * 100));
+}
+
+function calcSCORE2Diabetes(age, sex, smoke, sbp, tc, hdl, dmAge, hba1cPct, egfr, region) {
+  const a = Math.max(40, Math.min(69, age));
+  const ca = (a - 60)/5, cs = (sbp - 120)/20, ct = tc - 6, ch = (hdl - 1.3)/0.5, sm = smoke ? 1 : 0;
+  const cdm = (Math.min(a, dmAge) - 50)/5;
+  const chb = ((hba1cPct - 2.15)*10.929 - 31)/9.34;
+  const cgfr = (Math.log(Math.max(15, egfr)) - 4.5)/0.15;
+  let uncal = 0, s1 = 0, s2 = 1;
+  if (sex === 'male') {
+    const x = 0.5368*ca + 0.4774*sm + 0.1322*cs + 0.1102*ct - 0.1087*ch - 0.0672*ca*sm - 0.0268*ca*cs - 0.0181*ca*ct + 0.0095*ca*ch
+      + 0.6457 - 0.0983*cdm + 0.0955*chb - 0.0591*cgfr + 0.0058*cgfr*cgfr - 0.0134*chb*ca + 0.0115*cgfr*ca;
+    uncal = 1 - Math.pow(0.9605, Math.exp(x));
+    [s1, s2] = ({ low:[-0.5699,0.7476], moderate:[-0.1565,0.8009], high:[0.3207,0.9360], 'very-high':[0.5836,0.8294] })[region] || [-0.5699,0.7476];
+  } else {
+    const x = 0.6624*ca + 0.6139*sm + 0.1421*cs + 0.1127*ct - 0.1568*ch - 0.1122*ca*sm - 0.0167*ca*cs - 0.0200*ca*ct + 0.0186*ca*ch
+      + 0.8096 - 0.1272*cdm + 0.1173*chb - 0.0640*cgfr + 0.0062*cgfr*cgfr - 0.0196*chb*ca + 0.0169*cgfr*ca;
+    uncal = 1 - Math.pow(0.9776, Math.exp(x));
+    [s1, s2] = ({ low:[-0.7380,0.7019], moderate:[-0.3143,0.7701], high:[0.5710,0.9369], 'very-high':[0.9412,0.8329] })[region] || [-0.7380,0.7019];
+  }
+  uncal = Math.max(0.0001, Math.min(0.9999, uncal));
+  return Math.max(0.1, Math.min(99, (1 - Math.exp(-Math.exp(s1 + s2 * Math.log(-Math.log(1 - uncal))))) * 100));
+}
+
+function calcGRACEPoints(age, hr, sbp, crMg, killip, arrest, st, mk) {
+  let p = 0;
+  p += age<30?0 : age<40?8 : age<50?25 : age<60?41 : age<70?58 : age<80?75 : age<90?91 : 100;
+  p += hr<50?0 : hr<70?3 : hr<90?9 : hr<110?15 : hr<150?24 : hr<200?38 : 46;
+  p += sbp<80?58 : sbp<100?53 : sbp<120?43 : sbp<140?34 : sbp<160?24 : sbp<200?10 : 0;
+  p += crMg<0.4?1 : crMg<0.8?4 : crMg<1.2?7 : crMg<1.6?10 : crMg<2.0?13 : crMg<4.0?21 : 28;
+  p += ({ '1':0, '2':20, '3':39, '4':59 })[killip] || 0;
+  if (arrest) p += 39;
+  if (st) p += 28;
+  if (mk) p += 14;
+  return p;
+}
+
+// ============================================================================
+// 3. ALL CLINICAL SCALES (BILINGUAL, 2026 GUIDELINES, SI DEFAULT)
+// ============================================================================
+const CALCULATORS = [
+  // ==================== I. TIM MẠCH (18) ====================
+  {
+    id: 'score2', spec: 'cardio', short: 'SCORE2 & SCORE2-OP',
+    vi: 'SCORE2 & SCORE2-OP (Nguy cơ tim mạch 10 năm)',
+    en: 'Systematic Coronary Risk Evaluation 2 & Older Persons',
+    sub: 'Ước tính nguy cơ biến cố tim mạch 10 năm (tử vong & không tử vong) ở người khỏe mạnh 40–89 tuổi.',
+    guide: 'ESC 2021 / ESC-EAS 2025',
+    kw: 'score2 score2-op tim mach nguy co 10 nam cvd lipid statin non-hdl',
+    inputs: [
+      { k:'age', t:'num', vi:'Tuổi (40–69: SCORE2; ≥70: SCORE2-OP)', en:'Age (years)', def:55, u:'tuổi' },
+      { k:'sex', t:'radio', row2:true, vi:'Giới tính', en:'Sex', def:'male', opts:[{v:'male',l:'Nam (Male)'},{v:'female',l:'Nữ (Female)'}] },
+      { k:'smoke', t:'radio', row2:true, vi:'Hút thuốc lá hiện tại', en:'Current Smoking', def:'0', opts:[{v:'0',l:'Không (No)'},{v:'1',l:'Có (Yes)'}] },
+      { k:'sbp', t:'num', vi:'Huyết áp tâm thu (HATT)', en:'Systolic BP', def:135, u:'mmHg' },
+      { k:'tc', t:'num', vi:'Cholesterol toàn phần (Total-C)', en:'Total Cholesterol', def:5.5, ut:{si:'mmol/L',cv:'mg/dL',f:38.67} },
+      { k:'hdl', t:'num', vi:'HDL-Cholesterol', en:'HDL-C (Auto-tính Non-HDL-C)', def:1.3, ut:{si:'mmol/L',cv:'mg/dL',f:38.67} },
+      { k:'reg', t:'select', vi:'Phân vùng nguy cơ dân số', en:'Population Risk Region', def:'low', opts:[
+        {v:'low',l:'Nguy cơ thấp (Low — VN mặc định)'},{v:'moderate',l:'Nguy cơ trung bình (Moderate)'},
+        {v:'high',l:'Nguy cơ cao (High)'},{v:'very-high',l:'Nguy cơ rất cao (Very High)'}
+      ]}
+    ],
+    calc: (s) => {
+      const age = +s.age||55, tc = +s.tc||5.5, hdl = +s.hdl||1.3, nhdl = Math.max(1.5, tc - hdl);
+      const r = calcSCORE2Model(age, s.sex, s.smoke==='1', +s.sbp||135, tc, hdl, s.reg);
+      const isOP = age >= 70;
+      let lv = 'low', bVi = 'Nguy cơ thấp–TB', bEn = 'Low-Moderate';
+      if (age < 50) { if (r>=7.5){lv='very-high';bVi='Rất cao';bEn='Very High';} else if (r>=2.5){lv='high';bVi='Cao';bEn='High';} }
+      else if (age < 70) { if (r>=10){lv='very-high';bVi='Rất cao';bEn='Very High';} else if (r>=5){lv='high';bVi='Cao';bEn='High';} }
+      else { if (r>=15){lv='very-high';bVi='Rất cao';bEn='Very High';} else if (r>=7.5){lv='high';bVi='Cao';bEn='High';} }
+      const esc25 = r<2?'Thấp (<2%)':r<10?'Trung bình (2–<10%)':r<20?'Cao (10–<20%)':'Rất cao (≥20%)';
+      const ldl = r>=20?'< 1.4 mmol/L (<55 mg/dL) & giảm ≥50%':r>=10?'< 1.8 mmol/L (<70 mg/dL) & giảm ≥50%':r>=2?'< 2.6 mmol/L (<100 mg/dL)':'< 3.0 mmol/L (<116 mg/dL)';
+      const rec = lv==='very-high'?'Khuyến cáo điều trị yếu tố nguy cơ (Class I) — Statin cường độ cao & kiểm soát huyết áp.'
+        : lv==='high'?'Nên cân nhắc điều trị yếu tố nguy cơ (Class IIa) dựa trên lợi ích dài hạn và ý kiến người bệnh.'
+        : 'Tối ưu lối sống; thường chưa cần thuốc ngay nếu không có yếu tố tăng nặng.';
+      return {
+        val: r.toFixed(1)+'%', unit: isOP?'SCORE2-OP (10 năm)':'SCORE2 (10 năm)', lv, bVi: `ESC 2021: ${bVi}`,
+        vi: rec, en: `10-year fatal & non-fatal CVD risk: ${r.toFixed(1)}% (${bEn}). Non-HDL-C: ${nhdl.toFixed(1)} mmol/L.`,
+        extra: `<strong>Non-HDL-C tự tính:</strong> ${nhdl.toFixed(2)} mmol/L (${Math.round(nhdl*38.67)} mg/dL)<br><strong>Phân tầng ESC/EAS 2025:</strong> ${esc25}<br><strong>Mục tiêu LDL-C gợi ý:</strong> ${ldl}`,
+        emr: `${isOP?'SCORE2-OP':'SCORE2'}: ${r.toFixed(1)}% (ESC 2021: ${bVi}; ESC/EAS 2025: ${esc25}).`
+      };
+    }
+  },
+  {
+    id: 'cha2ds2va', spec: 'cardio', short: 'CHA₂DS₂-VA (ESC 2024)',
+    vi: 'CHA₂DS₂-VA — Nguy cơ đột quỵ Rung nhĩ',
+    en: 'CHA₂DS₂-VA Score for Atrial Fibrillation',
+    sub: 'Cập nhật ESC 2024/2026: Bỏ tiêu chí giới tính nữ để đơn giản hóa chỉ định chống đông đường uống (OAC).',
+    guide: 'ESC 2024/2026 AF',
+    kw: 'cha2ds2va cha2ds2-vasc rung nhi af dot quy chong dong oac noac',
+    inputs: [
+      { k:'c', t:'chk', pts:'+1', vi:'C — Suy tim sung huyết hoặc LVEF ≤ 40%', en:'Congestive Heart Failure / LV dysfunction' },
+      { k:'h', t:'chk', pts:'+1', vi:'H — Tăng huyết áp (HA > 140/90 hoặc đang điều trị)', en:'Hypertension' },
+      { k:'a2', t:'chk', pts:'+2', vi:'A₂ — Tuổi ≥ 75 tuổi', en:'Age ≥ 75 years' },
+      { k:'d', t:'chk', pts:'+1', vi:'D — Đái tháo đường', en:'Diabetes Mellitus' },
+      { k:'s2', t:'chk', pts:'+2', vi:'S₂ — Tiền sử đột quỵ, TIA hoặc thuyên tắc mạch', en:'Prior Stroke / TIA / Thromboembolism' },
+      { k:'v', t:'chk', pts:'+1', vi:'V — Bệnh mạch máu (NMCT cũ, PAD, mảng xơ vữa ĐMC)', en:'Vascular Disease' },
+      { k:'a1', t:'chk', pts:'+1', vi:'A — Tuổi 65 – 74 tuổi (không cộng thêm nếu đã ≥ 75)', en:'Age 65–74 years' },
+      { k:'fem', t:'chk', pts:'0', vi:'[Tham khảo cũ] Giới tính Nữ (chỉ để đối chiếu CHA₂DS₂-VASc)', en:'Female sex (Removed in ESC 2024/2026)' }
+    ],
+    calc: (s) => {
+      const sc = (s.c?1:0)+(s.h?1:0)+(s.a2?2:(s.a1?1:0))+(s.d?1:0)+(s.s2?2:0)+(s.v?1:0);
+      const vasc = sc + (s.fem?1:0);
+      const lv = sc>=2?'high':sc===1?'moderate':'low';
+      const bVi = sc>=2?'Chỉ định chống đông (Class I)':sc===1?'Cân nhắc chống đông (Class IIa)':'Nguy cơ thấp (0đ)';
+      return {
+        val: sc, unit: '/ 8 điểm', lv, bVi,
+        vi: sc>=2?'Khuyến cáo dùng thuốc chống đông đường uống (ưu tiên DOAC/NOAC nếu không có hẹp van 2 lá vừa–nặng hoặc van cơ học).':sc===1?'Nên cân nhắc dùng chống đông đường uống (Class IIa) sau khi đánh giá HAS-BLED.':'Nguy cơ đột quỵ thấp — không chỉ định chống đông.',
+        en: `CHA₂DS₂-VA = ${sc}/8 (Legacy CHA₂DS₂-VASc = ${vasc}/9).`,
+        extra: `Đối chiếu thang điểm cũ <strong>CHA₂DS₂-VASc: ${vasc} điểm</strong>. Đánh giá kèm <strong>HAS-BLED</strong> để kiểm soát yếu tố nguy cơ chảy máu.`,
+        emr: `CHA2DS2-VA: ${sc}/8 điểm (${bVi}).`
+      };
+    }
+  },
+  {
+    id: 'hasbled', spec: 'cardio', short: 'HAS-BLED',
+    vi: 'HAS-BLED — Nguy cơ chảy máu khi dùng chống đông',
+    en: 'HAS-BLED Score for Major Bleeding Risk',
+    sub: 'Đánh giá nguy cơ chảy máu nặng để kiểm soát yếu tố nguy cơ có thể điều chỉnh (≥3: nguy cơ cao).',
+    guide: 'ESC 2024/2026',
+    kw: 'has-bled hasbled chay mau xuat huyet chong dong rung nhi',
+    inputs: [
+      { k:'h', t:'chk', pts:'+1', vi:'H — Tăng huyết áp không kiểm soát (HATT > 160 mmHg)', en:'Uncontrolled Hypertension' },
+      { k:'ar', t:'chk', pts:'+1', vi:'A — Suy thận (Lọc máu, ghép thận, Cr > 200 µmol/L)', en:'Abnormal Renal Function' },
+      { k:'al', t:'chk', pts:'+1', vi:'A — Suy gan (Xơ gan, Bilirubin > 2×, AST/ALT > 3×)', en:'Abnormal Liver Function' },
+      { k:'s', t:'chk', pts:'+1', vi:'S — Tiền sử đột quỵ', en:'Stroke History' },
+      { k:'b', t:'chk', pts:'+1', vi:'B — Tiền sử chảy máu nặng hoặc dễ chảy máu', en:'Bleeding History / Predisposition' },
+      { k:'l', t:'chk', pts:'+1', vi:'L — INR dao động (TTR < 60%)', en:'Labile INR' },
+      { k:'e', t:'chk', pts:'+1', vi:'E — Tuổi > 65', en:'Elderly (Age > 65)' },
+      { k:'dd', t:'chk', pts:'+1', vi:'D — Dùng kèm kháng kết tập tiểu cầu / NSAIDs', en:'Concomitant Antiplatelets / NSAIDs' },
+      { k:'da', t:'chk', pts:'+1', vi:'D — Lạm dụng rượu (≥ 8 đơn vị/tuần)', en:'Alcohol Excess' }
+    ],
+    calc: (s) => {
+      const sc = ['h','ar','al','s','b','l','e','dd','da'].reduce((a,k)=>a+(s[k]?1:0),0);
+      const hi = sc >= 3;
+      return {
+        val: sc, unit: '/ 9 điểm', lv: hi?'high':'low', bVi: hi?'Nguy cơ chảy máu cao (≥3)':'Nguy cơ thấp–TB (<3)',
+        vi: hi?'HAS-BLED ≥ 3: KHÔNG tự động chống chỉ định chống đông, nhưng cần theo dõi sát và xử lý các yếu tố có thể thay đổi (kiểm soát HA, ngưng NSAIDs, giảm rượu).':'Nguy cơ chảy máu ở mức thấp–trung bình.',
+        en: hi?'High bleeding risk (≥3). Address modifiable risk factors; do not automatically withhold OAC.':'Low-to-moderate bleeding risk (<3).',
+        emr: `HAS-BLED: ${sc}/9 điểm (${hi?'Nguy cơ chảy máu cao':'Nguy cơ thấp-TB'}).`
+      };
+    }
+  },
+  {
+    id: 'heart', spec: 'cardio', short: 'HEART Score',
+    vi: 'HEART Score — Phân tầng nguy cơ Đau ngực cấp',
+    en: 'HEART Score for Major Cardiac Events (MACE)',
+    sub: 'Dự báo nguy cơ biến cố tim mạch lớn trong 6 tuần tại cấp cứu (đã hiệu đính chuẩn quốc tế).',
+    guide: 'HEART: Backus 2008/2013; AHA/ACC & ESC ACS',
+    kw: 'heart dau nguc cap chest pain mace troponin',
+    inputs: [
+      { k:'h', t:'radio', vi:'H — Bệnh sử (History)', en:'History', def:'0', opts:[{v:'0',l:'0đ — Ít nghi ngờ'},{v:'1',l:'1đ — Nghi ngờ vừa'},{v:'2',l:'2đ — Rất nghi ngờ'}] },
+      { k:'e', t:'radio', vi:'E — Điện tâm đồ (ECG)', en:'ECG', def:'0', opts:[{v:'0',l:'0đ — Bình thường'},{v:'1',l:'1đ — Rối loạn tái cực không đặc hiệu / LBBB'},{v:'2',l:'2đ — ST chênh xuống/lên có ý nghĩa'}] },
+      { k:'a', t:'radio', vi:'A — Tuổi (Age)', en:'Age', def:'1', opts:[{v:'0',l:'0đ — < 45 tuổi'},{v:'1',l:'1đ — 45 – 64 tuổi'},{v:'2',l:'2đ — ≥ 65 tuổi'}] },
+      { k:'r', t:'radio', vi:'R — Yếu tố nguy cơ (Risk Factors)', en:'HTN, DM, Smoking, Lipid, Family Hx, BMI>30', def:'1', opts:[{v:'0',l:'0đ — Không có YTNC'},{v:'1',l:'1đ — 1 – 2 YTNC'},{v:'2',l:'2đ — ≥ 3 YTNC hoặc tiền sử bệnh xơ vữa (ASCVD)'}] },
+      { k:'t', t:'radio', vi:'T — Troponin ban đầu', en:'Initial Troponin', def:'0', opts:[{v:'0',l:'0đ — ≤ giới hạn bình thường (≤ ULN)'},{v:'1',l:'1đ — > 1 đến < 3× giới hạn trên'},{v:'2',l:'2đ — ≥ 3× giới hạn trên bình thường'}] }
+    ],
+    calc: (s) => {
+      const sc = (+s.h)+(+s.e)+(+s.a)+(+s.r)+(+s.t);
+      const lv = sc<=3?'low':sc<=6?'moderate':'very-high';
+      const bVi = sc<=3?'Thấp (MACE ~1.7%)':sc<=6?'Trung bình (~16.6%)':'Cao (~50–65%)';
+      return {
+        val: sc, unit: '/ 10 điểm', lv, bVi,
+        vi: sc<=3?'Cân nhắc xuất viện sớm nếu Troponin lặp lại âm tính và lâm sàng ổn định.':sc<=6?'Nhập viện theo dõi, làm Troponin động học và test không xâm lấn.':'Nguy cơ MACE rất cao — điều trị tích cực & cân nhắc can thiệp xâm lấn sớm.',
+        en: `HEART Score = ${sc}/10 (${lv.toUpperCase()} risk).`,
+        emr: `HEART Score: ${sc}/10 điểm (${bVi}).`
+      };
+    }
+  },
+  {
+    id: 'timi', spec: 'cardio', short: 'TIMI Risk Score',
+    vi: 'TIMI Risk Score (UA/NSTEMI & STEMI)',
+    en: 'TIMI Risk Score for Acute Coronary Syndrome',
+    sub: 'Đánh giá nguy cơ tử vong, nhồi máu cơ tim tái phát hoặc tái tưới máu khẩn trong 14–30 ngày.',
+    guide: 'TIMI: Antman 2000; ACC/AHA & ESC',
+    kw: 'timi acs nstemi stemi nhoi mau co tim vanh cap',
+    inputs: [
+      { k:'m', t:'radio', row2:true, vi:'Thể bệnh', en:'ACS Type', def:'nstemi', opts:[{v:'nstemi',l:'UA / NSTEMI (0–7đ)'},{v:'stemi',l:'STEMI (0–14đ)'}] },
+      { k:'n1', t:'chk', pts:'+1', show:s=>s.m==='nstemi', vi:'Tuổi ≥ 65', en:'Age ≥ 65' },
+      { k:'n2', t:'chk', pts:'+1', show:s=>s.m==='nstemi', vi:'≥ 3 yếu tố nguy cơ BMV (THA, ĐTĐ, Hút thuốc, RLLP, Tiền sử GĐ)', en:'≥ 3 CAD Risk Factors' },
+      { k:'n3', t:'chk', pts:'+1', show:s=>s.m==='nstemi', vi:'Tiền sử hẹp ĐMV ≥ 50%', en:'Known CAD ≥ 50%' },
+      { k:'n4', t:'chk', pts:'+1', show:s=>s.m==='nstemi', vi:'Dùng Aspirin trong 7 ngày qua', en:'Aspirin use in past 7 days' },
+      { k:'n5', t:'chk', pts:'+1', show:s=>s.m==='nstemi', vi:'≥ 2 cơn đau thắt ngực trong 24 giờ qua', en:'Severe angina (≥2 in 24h)' },
+      { k:'n6', t:'chk', pts:'+1', show:s=>s.m==='nstemi', vi:'Thay đổi đoạn ST ≥ 0.5 mm', en:'ST deviation ≥ 0.5 mm' },
+      { k:'n7', t:'chk', pts:'+1', show:s=>s.m==='nstemi', vi:'Tăng dấu ấn sinh học tim (Troponin)', en:'Elevated cardiac markers' },
+      { k:'sa', t:'radio', show:s=>s.m==='stemi', vi:'Nhóm tuổi', en:'Age', def:'0', opts:[{v:'0',l:'< 65 tuổi (0đ)'},{v:'2',l:'65 – 74 tuổi (+2đ)'},{v:'3',l:'≥ 75 tuổi (+3đ)'}] },
+      { k:'s1', t:'chk', pts:'+1', show:s=>s.m==='stemi', vi:'ĐTĐ, Tăng huyết áp hoặc Đau thắt ngực', en:'DM, HTN, or Angina' },
+      { k:'s2', t:'chk', pts:'+3', show:s=>s.m==='stemi', vi:'HATT < 100 mmHg', en:'SBP < 100 mmHg' },
+      { k:'s3', t:'chk', pts:'+2', show:s=>s.m==='stemi', vi:'Nhịp tim > 100 lần/phút', en:'HR > 100 bpm' },
+      { k:'s4', t:'chk', pts:'+2', show:s=>s.m==='stemi', vi:'Phân độ Killip II – IV', en:'Killip Class II–IV' },
+      { k:'s5', t:'chk', pts:'+1', show:s=>s.m==='stemi', vi:'Cân nặng < 67 kg', en:'Weight < 67 kg' },
+      { k:'s6', t:'chk', pts:'+1', show:s=>s.m==='stemi', vi:'ST chênh lên thành trước hoặc LBBB mới', en:'Anterior STE or LBBB' },
+      { k:'s7', t:'chk', pts:'+1', show:s=>s.m==='stemi', vi:'Thời gian đến khi điều trị > 4 giờ', en:'Time to treatment > 4h' }
+    ],
+    calc: (s) => {
+      if (s.m === 'nstemi') {
+        const sc = ['n1','n2','n3','n4','n5','n6','n7'].reduce((a,k)=>a+(s[k]?1:0),0);
+        const pct = [4.7,4.7,8.3,13.2,19.9,26.2,40.9,40.9][sc];
+        const lv = sc<=2?'low':sc<=4?'moderate':'very-high';
+        return { val:sc, unit:'/ 7 điểm', lv, bVi:`Nguy cơ 14d: ~${pct}%`, vi:`Nguy cơ tử vong/NMCT/tái tưới máu khẩn trong 14 ngày ước tính ~${pct}%.`, en:`TIMI UA/NSTEMI = ${sc}/7 (14-day risk ~${pct}%).`, emr:`TIMI (UA/NSTEMI): ${sc}/7 điểm (Nguy cơ 14 ngày ~${pct}%).` };
+      } else {
+        const sc = (+s.sa||0)+(s.s1?1:0)+(s.s2?3:0)+(s.s3?2:0)+(s.s4?2:0)+(s.s5?1:0)+(s.s6?1:0)+(s.s7?1:0);
+        const mort = [0.8,1.6,2.2,4.4,7.3,12.4,16.1,23.4,26.8,35.9][Math.min(sc,9)];
+        const lv = sc<=2?'low':sc<=5?'moderate':'very-high';
+        return { val:sc, unit:'/ 14 điểm', lv, bVi:`Tử vong 30d: ~${mort}%`, vi:`Tỷ lệ tử vong 30 ngày ước tính ~${sc>=9?'>35.9%':mort+'%'}.`, en:`TIMI STEMI = ${sc}/14 (30-day mortality ~${mort}%).`, emr:`TIMI (STEMI): ${sc}/14 điểm (Tử vong 30 ngày ~${mort}%).` };
+      }
+    }
+  },
+  {
+    id: 'grace', spec: 'cardio', short: 'GRACE 2.0 Score',
+    vi: 'GRACE 2.0 — Tiên lượng Hội chứng vành cấp',
+    en: 'Global Registry of Acute Coronary Events (0–372)',
+    sub: 'Tính theo bảng điểm chuẩn quốc tế để tiên lượng tử vong nội viện/6 tháng và chỉ định can thiệp sớm.',
+    guide: 'ESC ACS 2023/2026',
+    kw: 'grace acs nhoi mau co tim can thiep mach vanh',
+    inputs: [
+      { k:'age', t:'num', vi:'Tuổi', en:'Age', def:65, u:'tuổi' },
+      { k:'hr', t:'num', vi:'Nhịp tim lúc vào viện', en:'Heart Rate', def:85, u:'lần/phút' },
+      { k:'sbp', t:'num', vi:'Huyết áp tâm thu (HATT)', en:'Systolic BP', def:125, u:'mmHg' },
+      { k:'cr', t:'num', vi:'Creatinine huyết thanh', en:'Serum Creatinine', def:90, ut:{si:'µmol/L',cv:'mg/dL',f:1/88.4} },
+      { k:'kil', t:'select', vi:'Phân độ Killip', en:'Killip Class', def:'1', opts:[{v:'1',l:'Độ I — Không suy tim (0đ)'},{v:'2',l:'Độ II — Ran ẩm / T3 / TM cổ nổi (+20đ)'},{v:'3',l:'Độ III — Phù phổi cấp (+39đ)'},{v:'4',l:'Độ IV — Sốc tim (+59đ)'}] },
+      { k:'arr', t:'chk', pts:'+39', vi:'Ngừng tuần hoàn lúc nhập viện', en:'Cardiac arrest at admission' },
+      { k:'st', t:'chk', pts:'+28', vi:'Thay đổi đoạn ST trên ECG', en:'ST-segment deviation' },
+      { k:'mk', t:'chk', pts:'+14', vi:'Tăng men tim (Troponin)', en:'Elevated cardiac enzymes' }
+    ],
+    calc: (s) => {
+      const pts = calcGRACEPoints(+s.age||65, +s.hr||85, +s.sbp||125, (+s.cr||90)/88.4, s.kil, s.arr, s.st, s.mk);
+      const lv = pts<109?'low':pts<=140?'moderate':'very-high';
+      const bVi = pts<109?'Nguy cơ thấp (<109)':pts<=140?'Trung bình (109–140)':'Nguy cơ cao (>140)';
+      return {
+        val: pts, unit: 'điểm', lv, bVi,
+        vi: pts>140?'Tử vong nội viện >3% (6 tháng >8%). Khuyến cáo chiến lược can thiệp xâm lấn sớm trong 24 giờ ở NSTE-ACS.':pts>=109?'Tử vong nội viện 1–3% (6 tháng 3–8%). Theo dõi sát & cân nhắc chụp mạch vành nội viện.':'Nguy cơ tử vong nội viện thấp (<1%).',
+        en: `GRACE 2.0 Score = ${pts} pts (${lv.toUpperCase()} risk).`,
+        emr: `GRACE 2.0: ${pts} điểm (${bVi}).`
+      };
+    }
+  },
+  {
+    id: 'killip', spec: 'cardio', short: 'Phân độ Killip',
+    vi: 'Phân độ Killip — Suy tim cấp trong NMCT',
+    en: 'Killip Classification for Acute MI',
+    sub: 'Đánh giá mức độ suy tim sung huyết lúc nhập viện và tiên lượng tử vong 30 ngày.',
+    guide: 'Killip & Kimball 1967; ESC / AHA',
+    kw: 'killip nhoi mau co tim suy tim cap phu phoi soc tim',
+    inputs: [
+      { k:'c', t:'radio', vi:'Chọn mức độ lâm sàng', en:'Clinical Class', def:'I', opts:[
+        {v:'I',l:'Độ I — Không có dấu hiệu suy tim sung huyết (<5%)'},
+        {v:'II',l:'Độ II — Ran ẩm <50% phổi, T3 hoặc TM cổ nổi (5–15%)'},
+        {v:'III',l:'Độ III — Phù phổi cấp / ran ẩm >50% phổi (>30%)'},
+        {v:'IV',l:'Độ IV — Sốc tim (HATT <90 + giảm tưới máu) (>50%)'}
+      ]}
+    ],
+    calc: (s) => {
+      const m = { I:{lv:'low',p:'<5%',v:'Không suy tim lâm sàng.'}, II:{lv:'moderate',p:'5–15%',v:'Suy tim nhẹ–vừa. Cần lợi tiểu & theo dõi sát.'}, III:{lv:'high',p:'>30%',v:'Phù phổi cấp huyết động. Oxy/NIV, giãn mạch, lợi tiểu, tái tưới máu khẩn.'}, IV:{lv:'very-high',p:'>50%',v:'Sốc tim. Vận mạch, cân nhắc hỗ trợ tuần hoàn cơ học (MCS) & PCI cấp cứu.'} }[s.c];
+      return { val:'Killip '+s.c, unit:'Tử vong 30d: '+m.p, lv:m.lv, bVi:'Tử vong: '+m.p, vi:m.v, en:`Killip Class ${s.c} (30-day mortality ${m.p}).`, emr:`Killip độ ${s.c} (Tử vong 30 ngày ${m.p}).` };
+    }
+  },
+  {
+    id: 'scai', spec: 'cardio', short: 'SCAI Shock (2022)',
+    vi: 'Phân loại Sốc tim SCAI (2022)',
+    en: 'SCAI Cardiogenic Shock Classification',
+    sub: 'Phân giai đoạn sốc tim từ A (Nguy cơ) đến E (Nguy kịch) theo Hội Can thiệp Tim mạch Hoa Kỳ.',
+    guide: 'SCAI 2022/2026',
+    kw: 'scai soc tim cardiogenic shock huyet dong',
+    inputs: [
+      { k:'st', t:'radio', vi:'Giai đoạn Sốc tim', en:'Shock Stage', def:'A', opts:[
+        {v:'A',l:'A (At Risk — Nguy cơ): Huyết động ổn định, không giảm tưới máu'},
+        {v:'B',l:'B (Beginning — Bắt đầu): Tụt áp/nhịp nhanh nhưng CHƯA giảm tưới máu'},
+        {v:'C',l:'C (Classic — Kinh điển): Có giảm tưới máu mô cần vận mạch/cơ học'},
+        {v:'D',l:'D (Deteriorating — Nặng): Xấu đi dù đã điều trị ban đầu'},
+        {v:'E',l:'E (Extremis — Nguy kịch): Sốc dai dẳng, chuẩn bị ngừng tuần hoàn / ECMO'}
+      ]},
+      { k:'arr', t:'chk', pts:'(A)', vi:'Yếu tố hiệu chỉnh (A): Có ngừng tuần hoàn (Cardiac Arrest)', en:'Modifier (A): Cardiac arrest' }
+    ],
+    calc: (s) => {
+      const lv = {A:'low',B:'moderate',C:'high',D:'very-high',E:'very-high'}[s.st];
+      const lbl = s.st + (s.arr?' (A)':'');
+      return { val:'SCAI '+lbl, unit:'', lv, bVi:'Giai đoạn '+lbl, vi:s.st==='A'?'Theo dõi sát huyết động.':s.st==='B'?'Tiền sốc — can thiệp sớm trước khi giảm tưới máu tạng.':'Sốc tim thực sự — hội chẩn Shock Team, vận mạch & cân nhắc MCS (IABP/Impella/VA-ECMO).', en:`SCAI Cardiogenic Shock Stage ${lbl}.`, emr:`Sốc tim SCAI giai đoạn ${lbl}.` };
+    }
+  },
+  {
+    id: 'nyha', spec: 'cardio', short: 'Phân độ NYHA',
+    vi: 'Phân độ Suy tim theo NYHA',
+    en: 'NYHA Functional Classification',
+    sub: 'Đánh giá mức độ hạn chế thể lực do triệu chứng suy tim.',
+    guide: 'NYHA 1928, sửa đổi 1994; ESC / AHA HF',
+    kw: 'nyha suy tim heart failure kho tho gang suc',
+    inputs: [
+      { k:'c', t:'radio', vi:'Mức độ triệu chứng cơ năng', en:'Functional Class', def:'II', opts:[
+        {v:'I',l:'NYHA I — Không hạn chế hoạt động thể lực thông thường'},
+        {v:'II',l:'NYHA II — Mệt, khó thở khi gắng sức thường; hết khi nghỉ'},
+        {v:'III',l:'NYHA III — Mệt, khó thở khi hoạt động nhẹ dưới mức bình thường'},
+        {v:'IV',l:'NYHA IV — Mệt, khó thở ngay cả khi nghỉ ngơi'}
+      ]}
+    ],
+    calc: (s) => {
+      const lv = {I:'low',II:'moderate',III:'high',IV:'very-high'}[s.c];
+      return { val:'NYHA '+s.c, unit:'', lv, bVi:'Suy tim độ '+s.c, vi:`Suy tim chức năng NYHA độ ${s.c}. Tối ưu phác đồ tứ trụ GDMT theo phân suất tống máu.`, en:`NYHA Functional Class ${s.c}.`, emr:`Phân độ suy tim: NYHA ${s.c}.` };
+    }
+  },
+  {
+    id: 'framingham', spec: 'cardio', short: 'Tiêu chuẩn Framingham',
+    vi: 'Tiêu chuẩn Framingham — Chẩn đoán Suy tim',
+    en: 'Framingham Criteria for Heart Failure',
+    sub: 'Chẩn đoán xác định khi có ≥ 2 tiêu chuẩn chính HOẶC 1 chính + ≥ 2 phụ.',
+    guide: 'Framingham: McKee et al. 1971',
+    kw: 'framingham suy tim chan doan heart failure',
+    inputs: [
+      { k:'m1', t:'chk', pts:'Chính', vi:'Khó thở kịch phát về đêm (PND)', en:'Major: Paroxysmal nocturnal dyspnea' },
+      { k:'m2', t:'chk', pts:'Chính', vi:'Tĩnh mạch cổ nổi', en:'Major: Neck vein distention' },
+      { k:'m3', t:'chk', pts:'Chính', vi:'Ran ẩm ở phổi', en:'Major: Rales' },
+      { k:'m4', t:'chk', pts:'Chính', vi:'Bóng tim to trên X-quang', en:'Major: Radiographic cardiomegaly' },
+      { k:'m5', t:'chk', pts:'Chính', vi:'Phù phổi cấp', en:'Major: Acute pulmonary edema' },
+      { k:'m6', t:'chk', pts:'Chính', vi:'Tiếng ngựa phi T3', en:'Major: S3 gallop' },
+      { k:'m7', t:'chk', pts:'Chính', vi:'Phản hồi gan – tĩnh mạch cổ (+)', en:'Major: Hepatojugular reflux' },
+      { k:'m8', t:'chk', pts:'Chính', vi:'Áp lực TM trung tâm > 16 cmH₂O', en:'Major: CVP > 16 cmH₂O' },
+      { k:'m9', t:'chk', pts:'Chính', vi:'Giảm > 4.5 kg trong 5 ngày đáp ứng điều trị', en:'Major: Weight loss >4.5 kg in 5 days' },
+      { k:'n1', t:'chk', pts:'Phụ', vi:'Phù hai mắt cá chân', en:'Minor: Bilateral ankle edema' },
+      { k:'n2', t:'chk', pts:'Phụ', vi:'Ho về đêm', en:'Minor: Nocturnal cough' },
+      { k:'n3', t:'chk', pts:'Phụ', vi:'Khó thở khi gắng sức thường', en:'Minor: Dyspnea on ordinary exertion' },
+      { k:'n4', t:'chk', pts:'Phụ', vi:'Gan to', en:'Minor: Hepatomegaly' },
+      { k:'n5', t:'chk', pts:'Phụ', vi:'Tràn dịch màng phổi', en:'Minor: Pleural effusion' },
+      { k:'n6', t:'chk', pts:'Phụ', vi:'Nhịp tim nhanh > 120 lần/phút', en:'Minor: Tachycardia >120 bpm' },
+      { k:'n7', t:'chk', pts:'Phụ', vi:'Giảm dung tích sống 1/3 so với mức cực đại', en:'Minor: Vital capacity decreased by 1/3' }
+    ],
+    calc: (s) => {
+      const mj = ['m1','m2','m3','m4','m5','m6','m7','m8','m9'].reduce((a,k)=>a+(s[k]?1:0),0);
+      const mn = ['n1','n2','n3','n4','n5','n6','n7'].reduce((a,k)=>a+(s[k]?1:0),0);
+      const ok = mj>=2 || (mj>=1 && mn>=2);
+      return { val:`${mj}C + ${mn}P`, unit:'', lv:ok?'high':'low', bVi:ok?'Đạt tiêu chuẩn Suy tim':'Chưa đủ tiêu chuẩn', vi:ok?'Đủ tiêu chuẩn Framingham chẩn đoán Suy tim. Làm thêm NT-proBNP và siêu âm tim.':'Chưa đủ tiêu chuẩn (cần ≥2 chính hoặc 1 chính + ≥2 phụ).', en:ok?'Meets Framingham HF Criteria.':'Criteria not met.', emr:`Framingham: ${mj} chính, ${mn} phụ (${ok?'Đạt tiêu chuẩn suy tim':'Chưa đủ'}).` };
+    }
+  },
+  {
+    id: 'ehra', spec: 'cardio', short: 'Phân độ EHRA',
+    vi: 'Phân độ EHRA — Triệu chứng Rung nhĩ',
+    en: 'Modified EHRA Symptom Classification',
+    sub: 'Đánh giá mức độ ảnh hưởng của rung nhĩ lên sinh hoạt hàng ngày.',
+    guide: 'ESC 2024/2026 AF',
+    kw: 'ehra rhra rung nhi af trieu chung',
+    inputs: [
+      { k:'c', t:'radio', vi:'Mức độ triệu chứng', en:'mEHRA Class', def:'2a', opts:[
+        {v:'1',l:'EHRA 1 — Không có triệu chứng'},
+        {v:'2a',l:'EHRA 2a (Nhẹ) — Không ảnh hưởng sinh hoạt, không khó chịu'},
+        {v:'2b',l:'EHRA 2b (Trung bình) — Không ảnh hưởng sinh hoạt nhưng gây khó chịu'},
+        {v:'3',l:'EHRA 3 (Nặng) — Ảnh hưởng rõ đến hoạt động hàng ngày'},
+        {v:'4',l:'EHRA 4 (Mất khả năng) — Phải ngừng hoạt động hàng ngày'}
+      ]}
+    ],
+    calc: (s) => {
+      const lv = {'1':'low','2a':'low','2b':'moderate','3':'high','4':'very-high'}[s.c];
+      return { val:'EHRA '+s.c, unit:'', lv, bVi:'Mức độ '+s.c, vi:(s.c==='2b'||s.c==='3'||s.c==='4')?'Triệu chứng gây khó chịu/ảnh hưởng sinh hoạt — cân nhắc kiểm soát nhịp (thuốc hoặc triệt đốt).':'Triệu chứng nhẹ hoặc không có triệu chứng.', en:`Modified EHRA Class ${s.c}.`, emr:`Phân độ rung nhĩ: EHRA ${s.c}.` };
+    }
+  },
+  {
+    id: 'padua', spec: 'cardio', short: 'Padua Score (VTE)',
+    vi: 'Padua — Nguy cơ Thuyên tắc huyết khối tĩnh mạch',
+    en: 'Padua Prediction Score for VTE',
+    sub: 'Đánh giá nguy cơ VTE ở bệnh nhân nội khoa nhập viện (≥4: chỉ định dự phòng huyết khối).',
+    guide: 'Padua: Barbar et al. 2010; ACCP / ESC VTE',
+    kw: 'padua vte huyet khoi tinh mach du phong chong dong noi khoa',
+    inputs: [
+      { k:'c', t:'chk', pts:'+3', vi:'Ung thư tiến triển', en:'Active cancer' },
+      { k:'v', t:'chk', pts:'+3', vi:'Tiền sử VTE (trừ huyết khối TM nông)', en:'Previous VTE' },
+      { k:'m', t:'chk', pts:'+3', vi:'Bất động / giảm vận động ≥ 3 ngày', en:'Reduced mobility' },
+      { k:'t', t:'chk', pts:'+3', vi:'Tình trạng tăng đông đã biết', en:'Known thrombophilic condition' },
+      { k:'s', t:'chk', pts:'+2', vi:'Mới chấn thương / phẫu thuật ≤ 1 tháng', en:'Recent trauma/surgery ≤1 mo' },
+      { k:'a', t:'chk', pts:'+1', vi:'Tuổi ≥ 70', en:'Age ≥ 70' },
+      { k:'hf', t:'chk', pts:'+1', vi:'Suy tim và/hoặc suy hô hấp', en:'Heart / respiratory failure' },
+      { k:'mi', t:'chk', pts:'+1', vi:'NMCT cấp hoặc đột quỵ thiếu máu não cấp', en:'Acute MI or ischemic stroke' },
+      { k:'inf', t:'chk', pts:'+1', vi:'Nhiễm khuẩn cấp / bệnh khớp do thấp', en:'Acute infection / rheumatologic disorder' },
+      { k:'ob', t:'chk', pts:'+1', vi:'Béo phì (BMI ≥ 30)', en:'Obesity (BMI ≥30)' },
+      { k:'hm', t:'chk', pts:'+1', vi:'Đang điều trị hormone', en:'Ongoing hormonal treatment' }
+    ],
+    calc: (s) => {
+      const sc = (s.c?3:0)+(s.v?3:0)+(s.m?3:0)+(s.t?3:0)+(s.s?2:0)+(s.a?1:0)+(s.hf?1:0)+(s.mi?1:0)+(s.inf?1:0)+(s.ob?1:0)+(s.hm?1:0);
+      const hi = sc >= 4;
+      return { val:sc, unit:'điểm', lv:hi?'high':'low', bVi:hi?'Nguy cơ VTE cao (≥4)':'Nguy cơ thấp (<4)', vi:hi?'Chỉ định dự phòng VTE (dùng thuốc nếu IMPROVE <7, hoặc dự phòng cơ học nếu nguy cơ chảy máu cao).':'Nguy cơ VTE thấp — khuyến khích vận động sớm.', en:hi?'High VTE risk (≥4). Prophylaxis indicated.':'Low VTE risk (<4).', emr:`Padua Score: ${sc} điểm (${hi?'Nguy cơ VTE cao':'Nguy cơ thấp'}).` };
+    }
+  },
+  {
+    id: 'improve', spec: 'cardio', short: 'IMPROVE Bleeding',
+    vi: 'IMPROVE — Nguy cơ Chảy máu ở BN nội khoa',
+    en: 'IMPROVE Bleeding Risk Score',
+    sub: 'Đánh giá nguy cơ chảy máu nặng trước khi dự phòng chống đông ở bệnh nhân nội khoa (≥7: nguy cơ cao).',
+    guide: 'IMPROVE: Decousus et al. 2011',
+    kw: 'improve chay mau xuat huyet noi khoa du phong vte',
+    inputs: [
+      { k:'ulc', t:'chk', pts:'+4.5', vi:'Loét dạ dày tá tràng tiến triển', en:'Active gastroduodenal ulcer' },
+      { k:'bld', t:'chk', pts:'+4', vi:'Chảy máu trong 3 tháng trước nhập viện', en:'Bleeding in 3 months prior' },
+      { k:'plt', t:'chk', pts:'+4', vi:'Tiểu cầu < 50 G/L', en:'Platelets < 50 × 10⁹/L' },
+      { k:'a85', t:'chk', pts:'+3.5', vi:'Tuổi ≥ 85', en:'Age ≥ 85' },
+      { k:'liv', t:'chk', pts:'+2.5', vi:'Suy gan (INR > 1.5)', en:'Hepatic failure (INR >1.5)' },
+      { k:'g30', t:'chk', pts:'+2.5', vi:'Suy thận nặng (eGFR < 30)', en:'Severe renal failure (GFR <30)' },
+      { k:'icu', t:'chk', pts:'+2.5', vi:'Đang nằm ICU / CCU', en:'ICU / CCU admission' },
+      { k:'cvc', t:'chk', pts:'+2', vi:'Có catheter tĩnh mạch trung tâm', en:'Central venous catheter' },
+      { k:'rhm', t:'chk', pts:'+2', vi:'Bệnh thấp khớp', en:'Rheumatic disease' },
+      { k:'can', t:'chk', pts:'+2', vi:'Ung thư tiến triển', en:'Current cancer' },
+      { k:'a40', t:'chk', pts:'+1.5', vi:'Tuổi 40 – 84 (không cộng nếu ≥85)', en:'Age 40–84' },
+      { k:'mal', t:'chk', pts:'+1', vi:'Giới tính Nam', en:'Male sex' },
+      { k:'g59', t:'chk', pts:'+1', vi:'Suy thận vừa (eGFR 30–59)', en:'Moderate renal failure (GFR 30–59)' }
+    ],
+    calc: (s) => {
+      const sc = (s.ulc?4.5:0)+(s.bld?4:0)+(s.plt?4:0)+(s.a85?3.5:(s.a40?1.5:0))+(s.liv?2.5:0)+(s.g30?2.5:(s.g59?1:0))+(s.icu?2.5:0)+(s.cvc?2:0)+(s.rhm?2:0)+(s.can?2:0)+(s.mal?1:0);
+      const hi = sc >= 7;
+      return { val:sc.toFixed(1).replace(/\.0$/,''), unit:'điểm', lv:hi?'very-high':'low', bVi:hi?'Nguy cơ chảy máu cao (≥7)':'Nguy cơ thấp (<7)', vi:hi?'Nguy cơ chảy máu nặng cao — ưu tiên dự phòng VTE cơ học thay vì thuốc chống đông.':'Nguy cơ chảy máu thấp — an toàn cân nhắc chống đông dự phòng nếu Padua ≥ 4.', en:hi?'High bleeding risk (≥7).':'Low bleeding risk (<7).', emr:`IMPROVE Bleeding: ${sc} điểm (${hi?'Nguy cơ chảy máu cao':'Nguy cơ thấp'}).` };
+    }
+  },
+  {
+    id: 'wells', spec: 'cardio', short: 'Wells Criteria (DVT & PE)',
+    vi: 'Tiêu chuẩn Wells — DVT & Thuyên tắc phổi (PE)',
+    en: "Wells' Criteria for DVT & Pulmonary Embolism",
+    sub: 'Đánh giá xác suất lâm sàng trước xét nghiệm để chỉ định D-dimer, siêu âm hay CTPA.',
+    guide: 'Wells DVT 1995 / PE 2000; ESC',
+    kw: 'wells dvt pe huyet khoi tinh mach sau thuyen tac phoi d-dimer',
+    inputs: [
+      { k:'m', t:'radio', row2:true, vi:'Chọn hội chứng', en:'Select Condition', def:'pe', opts:[{v:'pe',l:'Thuyên tắc phổi (PE)'},{v:'dvt',l:'Huyết khối TM sâu (DVT)'}] },
+      { k:'p1', t:'chk', pts:'+3', show:s=>s.m==='pe', vi:'Dấu hiệu lâm sàng của DVT', en:'Clinical signs/symptoms of DVT' },
+      { k:'p2', t:'chk', pts:'+3', show:s=>s.m==='pe', vi:'PE là chẩn đoán khả dĩ nhất', en:'PE is #1 diagnosis or equally likely' },
+      { k:'p3', t:'chk', pts:'+1.5', show:s=>s.m==='pe', vi:'Nhịp tim > 100 lần/phút', en:'Heart rate > 100 bpm' },
+      { k:'p4', t:'chk', pts:'+1.5', show:s=>s.m==='pe', vi:'Bất động ≥ 3 ngày hoặc phẫu thuật trong 4 tuần', en:'Immobilization ≥3d or surgery in 4w' },
+      { k:'p5', t:'chk', pts:'+1.5', show:s=>s.m==='pe', vi:'Tiền sử DVT/PE đã được chẩn đoán', en:'Previous objectively diagnosed PE/DVT' },
+      { k:'p6', t:'chk', pts:'+1', show:s=>s.m==='pe', vi:'Ho ra máu', en:'Hemoptysis' },
+      { k:'p7', t:'chk', pts:'+1', show:s=>s.m==='pe', vi:'Ung thư tiến triển', en:'Malignancy' },
+      { k:'d1', t:'chk', pts:'+1', show:s=>s.m==='dvt', vi:'Ung thư tiến triển', en:'Active cancer' },
+      { k:'d2', t:'chk', pts:'+1', show:s=>s.m==='dvt', vi:'Liệt, bó bột hoặc bất động >3 ngày / phẫu thuật <12 tuần', en:'Paralysis / immobilization / recent surgery' },
+      { k:'d3', t:'chk', pts:'+1', show:s=>s.m==='dvt', vi:'Đau dọc theo hệ tĩnh mạch sâu', en:'Localized tenderness along deep veins' },
+      { k:'d4', t:'chk', pts:'+1', show:s=>s.m==='dvt', vi:'Sưng toàn bộ chân', en:'Entire leg swollen' },
+      { k:'d5', t:'chk', pts:'+1', show:s=>s.m==='dvt', vi:'Chu vi bắp chân lớn hơn bên lành > 3 cm', en:'Calf swelling >3 cm' },
+      { k:'d6', t:'chk', pts:'+1', show:s=>s.m==='dvt', vi:'Phù ấn lõm chỉ ở chân có triệu chứng', en:'Pitting edema confined to symptomatic leg' },
+      { k:'d7', t:'chk', pts:'+1', show:s=>s.m==='dvt', vi:'Tĩnh mạch nông bàng hệ', en:'Collateral superficial veins' },
+      { k:'d8', t:'chk', pts:'+1', show:s=>s.m==='dvt', vi:'Tiền sử DVT đã được chẩn đoán', en:'Previously documented DVT' },
+      { k:'d9', t:'chk', pts:'-2', show:s=>s.m==='dvt', vi:'Có chẩn đoán khác khả dĩ hơn hoặc tương đương DVT', en:'Alternative diagnosis at least as likely' }
+    ],
+    calc: (s) => {
+      if (s.m === 'pe') {
+        const sc = (s.p1?3:0)+(s.p2?3:0)+(s.p3?1.5:0)+(s.p4?1.5:0)+(s.p5?1.5:0)+(s.p6?1:0)+(s.p7?1:0);
+        const hi = sc > 4;
+        return { val:sc.toFixed(1).replace(/\.0$/,''), unit:'điểm (PE)', lv:hi?'high':'low', bVi:hi?'Nhiều khả năng PE (>4)':'Ít khả năng PE (≤4)', vi:hi?'Chỉ định chụp CT động mạch phổi (CTPA) ngay.':'Làm xét nghiệm D-dimer (hiệu chỉnh theo tuổi) để loại trừ PE.', en:hi?'PE Likely (>4) — Order CTPA.':'PE Unlikely (≤4) — Order D-dimer.', emr:`Wells PE: ${sc} điểm (${hi?'Nhiều khả năng PE':'Ít khả năng PE'}).` };
+      } else {
+        const sc = (s.d1?1:0)+(s.d2?1:0)+(s.d3?1:0)+(s.d4?1:0)+(s.d5?1:0)+(s.d6?1:0)+(s.d7?1:0)+(s.d8?1:0)-(s.d9?2:0);
+        const hi = sc >= 2;
+        return { val:sc, unit:'điểm (DVT)', lv:hi?'high':'low', bVi:hi?'Nhiều khả năng DVT (≥2)':'Ít khả năng DVT (<2)', vi:hi?'Chỉ định siêu âm Doppler tĩnh mạch chi dưới.':'Làm xét nghiệm D-dimer để loại trừ DVT.', en:hi?'DVT Likely (≥2) — Order Ultrasound.':'DVT Unlikely (<2) — Order D-dimer.', emr:`Wells DVT: ${sc} điểm (${hi?'Nhiều khả năng DVT':'Ít khả năng DVT'}).` };
+      }
+    }
+  },
+  {
+    id: 'spesi', spec: 'cardio', short: 'sPESI (Thuyên tắc phổi)',
+    vi: 'sPESI — Tiên lượng độ nặng Thuyên tắc phổi cấp',
+    en: 'Simplified Pulmonary Embolism Severity Index',
+    sub: 'Phân tầng nguy cơ tử vong 30 ngày ở bệnh nhân PE cấp (0đ: thấp; ≥1đ: cao).',
+    guide: 'sPESI: Jiménez et al. 2010; ESC PE',
+    kw: 'spesi pesi thuyen tac phoi pe tien luong',
+    inputs: [
+      { k:'a', t:'chk', pts:'+1', vi:'Tuổi > 80', en:'Age > 80 years' },
+      { k:'c', t:'chk', pts:'+1', vi:'Tiền sử ung thư', en:'History of cancer' },
+      { k:'cp', t:'chk', pts:'+1', vi:'Bệnh tim phổi mạn tính', en:'Chronic cardiopulmonary disease' },
+      { k:'hr', t:'chk', pts:'+1', vi:'Nhịp tim ≥ 110 lần/phút', en:'Heart rate ≥ 110 bpm' },
+      { k:'sbp', t:'chk', pts:'+1', vi:'HATT < 100 mmHg', en:'Systolic BP < 100 mmHg' },
+      { k:'spo2', t:'chk', pts:'+1', vi:'SpO₂ < 90%', en:'O₂ saturation < 90%' }
+    ],
+    calc: (s) => {
+      const sc = ['a','c','cp','hr','sbp','spo2'].reduce((acc,k)=>acc+(s[k]?1:0),0);
+      const hi = sc >= 1;
+      return { val:sc, unit:'/ 6 điểm', lv:hi?'high':'low', bVi:hi?'Nguy cơ cao (~10.9%)':'Nguy cơ thấp (~1.0%)', vi:hi?'Nhập viện theo dõi, đánh giá rối loạn chức năng thất phải (siêu âm tim/CT) và Troponin.':'Nguy cơ tử vong 30 ngày thấp (~1.0%). Cân nhắc xuất viện sớm nếu thất phải bình thường.', en:`sPESI = ${sc}/6 (${hi?'High risk':'Low risk'}).`, emr:`sPESI: ${sc}/6 điểm (${hi?'Nguy cơ cao':'Nguy cơ thấp'}).` };
+    }
+  },
+  {
+    id: 'h2fpef', spec: 'cardio', short: 'H₂FPEF Score (HFpEF)',
+    vi: 'H₂FPEF — Sàng lọc Suy tim phân suất tống máu bảo tồn',
+    en: 'H₂FPEF Score for HFpEF Probability',
+    sub: 'Ước tính xác suất mắc HFpEF ở bệnh nhân khó thở chưa rõ nguyên nhân có LVEF ≥ 50%.',
+    guide: 'H₂FPEF: Reddy et al. 2018; AHA/ACC & ESC HF',
+    kw: 'h2fpef hfpef suy tim bao ton kho tho',
+    inputs: [
+      { k:'h1', t:'chk', pts:'+2', vi:'Heavy — Béo phì (BMI > 30 kg/m²)', en:'BMI > 30 kg/m²' },
+      { k:'h2', t:'chk', pts:'+1', vi:'Hypertensive — Dùng ≥ 2 thuốc hạ áp', en:'≥ 2 antihypertensive meds' },
+      { k:'f', t:'chk', pts:'+3', vi:'Atrial Fibrillation — Rung nhĩ kịch phát/dai dẳng', en:'Paroxysmal or persistent AF' },
+      { k:'p', t:'chk', pts:'+1', vi:'Pulmonary HTN — Tăng áp phổi (PASP > 35 mmHg)', en:'Doppler PASP > 35 mmHg' },
+      { k:'e', t:'chk', pts:'+1', vi:'Elder — Tuổi > 60', en:'Age > 60 years' },
+      { k:'fp', t:'chk', pts:'+1', vi:"Filling Pressure — Áp lực đổ đầy tăng (E/e' > 9)", en:"Doppler E/e' > 9" }
+    ],
+    calc: (s) => {
+      const sc = (s.h1?2:0)+(s.h2?1:0)+(s.f?3:0)+(s.p?1:0)+(s.e?1:0)+(s.fp?1:0);
+      const prob = ['~20%','~30%','~40%','~55%','~70%','~80%','~90%','~95%','~96%','~98%'][sc];
+      const lv = sc<=1?'low':sc<=5?'moderate':'high';
+      return { val:sc, unit:`/ 9đ (Xác suất ${prob})`, lv, bVi:sc>=6?'Xác suất cao (HFpEF)':sc>=2?'Xác suất trung bình':'Xác suất thấp', vi:sc>=6?'Xác suất mắc HFpEF >90% — đủ cơ sở chẩn đoán HFpEF.':sc>=2?'Xác suất trung bình — cân nhắc siêu âm tim gắng sức hoặc thông tim phải.':'Ít khả năng HFpEF — tìm nguyên nhân khó thở ngoài tim.', en:`H₂FPEF = ${sc}/9 (Probability ${prob}).`, emr:`H2FPEF: ${sc}/9 điểm (Xác suất HFpEF ${prob}).` };
+    }
+  },
+  {
+    id: 'qtc', spec: 'cardio', short: 'QTc (Bazett & Fridericia)',
+    vi: 'Tính khoảng QTc hiệu chỉnh (Bazett & Fridericia)',
+    en: 'Corrected QT Interval (QTc)',
+    sub: 'Đánh giá nguy cơ kéo dài QT và xoắn đỉnh khi dùng thuốc chống loạn nhịp, kháng sinh.',
+    guide: 'Bazett / Fridericia 1920; AHA/ACC/HRS',
+    kw: 'qtc qt bazett fridericia xoan dinh dien tam do ecg',
+    inputs: [
+      { k:'qt', t:'num', vi:'Khoảng QT đo được', en:'Measured QT Interval', def:400, u:'ms' },
+      { k:'hr', t:'num', vi:'Nhịp tim (HR)', en:'Heart Rate', def:75, u:'lần/phút' },
+      { k:'sex', t:'radio', row2:true, vi:'Giới tính', en:'Sex', def:'male', opts:[{v:'male',l:'Nam (>450ms)'},{v:'female',l:'Nữ (>460ms)'}] }
+    ],
+    calc: (s) => {
+      const qt = +s.qt||400, hr = +s.hr||75, rr = 60/hr;
+      const baz = Math.round(qt/Math.sqrt(rr)), fri = Math.round(qt/Math.cbrt(rr));
+      const pref = (hr<60||hr>100)?fri:baz, lim = s.sex==='male'?450:460;
+      const lv = pref>=500?'very-high':pref>lim?'high':'low';
+      const bVi = pref>=500?'Kéo dài nặng (≥500ms)':pref>lim?'QTc kéo dài':'Bình thường';
+      return { val:fri+' ms', unit:'Fridericia', lv, bVi, vi:pref>=500?'CẢNH BÁO: QTc ≥ 500 ms — nguy cơ cao xoắn đỉnh! Ngưng thuốc kéo dài QT, bù K⁺ (>4.0) và Mg²⁺.':'So sánh: Fridericia ưu tiên khi nhịp tim <60 hoặc >100 lần/phút.', en:`Fridericia: ${fri} ms | Bazett: ${baz} ms.`, extra:`<strong>Bazett:</strong> ${baz} ms &nbsp;|&nbsp; <strong>Fridericia:</strong> ${fri} ms &nbsp;|&nbsp; <strong>RR:</strong> ${rr.toFixed(2)} s`, emr:`QTc Fridericia: ${fri} ms, Bazett: ${baz} ms (${bVi}).` };
+    }
+  },
+  {
+    id: 'map', spec: 'cardio', short: 'Huyết áp trung bình (MAP)',
+    vi: 'Huyết áp Động mạch Trung bình (MAP)',
+    en: 'Mean Arterial Pressure (MAP)',
+    sub: 'Đánh giá áp lực tưới máu tạng đích (mục tiêu ≥ 65 mmHg trong hồi sức sốc).',
+    guide: 'Surviving Sepsis Campaign 2021',
+    kw: 'map huyet ap trung binh mean arterial pressure soc',
+    inputs: [
+      { k:'sbp', t:'num', vi:'Huyết áp tâm thu (HATT)', en:'Systolic BP', def:120, u:'mmHg' },
+      { k:'dbp', t:'num', vi:'Huyết áp tâm trương (HATTr)', en:'Diastolic BP', def:75, u:'mmHg' }
+    ],
+    calc: (s) => {
+      const map = Math.round(((+s.sbp||120)+2*(+s.dbp||75))/3);
+      const lv = map<65?'very-high':map>110?'high':'low';
+      return { val:map, unit:'mmHg', lv, bVi:map<65?'Giảm tưới máu (<65)':map>110?'Tăng cao (>110)':'Bình thường', vi:map<65?'MAP < 65 mmHg: Nguy cơ giảm tưới máu cơ quan đích — cần bù dịch/vận mạch.':'Áp lực tưới máu đạt mục tiêu (≥ 65 mmHg).', en:`MAP = ${map} mmHg.`, emr:`MAP: ${map} mmHg (HA ${s.sbp}/${s.dbp}).` };
+    }
+  },
+
+  // ==================== II. HÔ HẤP (4) ====================
+  {
+    id: 'mmrc', spec: 'pulm', short: 'mMRC (Khó thở)',
+    vi: 'Thang điểm khó thở mMRC',
+    en: 'Modified Medical Research Council (mMRC)',
+    sub: 'Đánh giá mức độ khó thở trong sinh hoạt (mốc ≥ 2 điểm là triệu chứng nhiều trong COPD).',
+    guide: 'GOLD 2025/2026',
+    kw: 'mmrc kho tho dyspnea copd ho hap',
+    inputs: [
+      { k:'g', t:'radio', vi:'Chọn mức độ khó thở', en:'Dyspnea Grade', def:'1', opts:[
+        {v:'0',l:'Độ 0 — Chỉ khó thở khi gắng sức nặng'},
+        {v:'1',l:'Độ 1 — Khó thở khi đi nhanh hoặc lên dốc nhẹ'},
+        {v:'2',l:'Độ 2 — Đi chậm hơn người cùng tuổi hoặc phải dừng thở khi đi đường bằng'},
+        {v:'3',l:'Độ 3 — Phải dừng thở sau khi đi ~100m hoặc vài phút đường bằng'},
+        {v:'4',l:'Độ 4 — Quá khó thở không ra khỏi nhà / khi mặc cởi quần áo'}
+      ]}
+    ],
+    calc: (s) => {
+      const g = +s.g;
+      return { val:`mMRC ${g}`, unit:'/ 4', lv:g>=3?'high':g===2?'moderate':'low', bVi:g>=2?'Triệu chứng nhiều (≥2)':'Triệu chứng ít (0–1)', vi:g>=2?'Mức độ khó thở nhiều (tương ứng Nhóm B hoặc E trong COPD).':'Mức độ khó thở nhẹ.', en:`mMRC Grade ${g}.`, emr:`mMRC: ${g}/4 điểm.` };
+    }
+  },
+  {
+    id: 'arf', spec: 'pulm', short: 'Phân độ Suy hô hấp cấp',
+    vi: 'Phân độ Suy hô hấp cấp (Lâm sàng & Khí máu)',
+    en: 'Acute Respiratory Failure Severity Grading',
+    sub: 'Đánh giá nhanh mức độ suy hô hấp (Trung bình / Nặng / Nguy kịch).',
+    guide: 'Bộ Y tế VN / Hồi sức cấp cứu (tham chiếu lâm sàng)',
+    kw: 'suy ho hap cap spo2 ph mach nhip tho tim tai',
+    inputs: [
+      { k:'gcs', t:'select', vi:'Tri giác (Glasgow)', en:'GCS', def:'0', opts:[{v:'0',l:'GCS 15 — Trung bình'},{v:'1',l:'GCS 13–15, kích thích — Nặng'},{v:'2',l:'GCS <13, lơ mơ, hôn mê — Nguy kịch'}] },
+      { k:'rr', t:'select', vi:'Nhịp thở', en:'Respiratory Rate', def:'0', opts:[{v:'0',l:'25–30 lần/phút — Trung bình'},{v:'1',l:'30–40 lần/phút — Nặng'},{v:'2',l:'>40 hoặc <10 lần/phút — Nguy kịch'}] },
+      { k:'spo2', t:'select', vi:'SpO₂ (thở khí trời)', en:'SpO₂', def:'0', opts:[{v:'0',l:'< 95% — Trung bình'},{v:'1',l:'< 92% — Nặng'},{v:'2',l:'< 90% — Nguy kịch'}] },
+      { k:'cy', t:'select', vi:'Tím tái & Vã mồ hôi', en:'Cyanosis / Sweating', def:'0', opts:[{v:'0',l:'Nhẹ (+) — Trung bình'},{v:'1',l:'Rõ (++) — Nặng'},{v:'2',l:'Nhiều (+++) — Nguy kịch'}] },
+      { k:'ph', t:'select', vi:'pH máu động mạch', en:'Arterial pH', def:'0', opts:[{v:'0',l:'7.35 – 7.45 — Trung bình'},{v:'1',l:'7.25 – 7.35 — Nặng'},{v:'2',l:'< 7.25 — Nguy kịch'}] }
+    ],
+    calc: (s) => {
+      const mx = Math.max(+s.gcs,+s.rr,+s.spo2,+s.cy,+s.ph);
+      const m = [{v:'Trung bình',lv:'moderate',r:'Thở oxy kính mũi/mask, theo dõi SpO₂.'},{v:'Nặng',lv:'high',r:'Oxy lưu lượng cao / HFNC hoặc NIV, làm khí máu.'},{v:'Nguy kịch',lv:'very-high',r:'Cấp cứu ngay! Chuẩn bị đặt nội khí quản & thở máy.'}][mx];
+      return { val:m.v, unit:'Suy hô hấp', lv:m.lv, bVi:'Mức độ '+m.v, vi:m.r, en:`Acute Respiratory Failure: ${mx===2?'Critical':mx===1?'Severe':'Moderate'}.`, emr:`Suy hô hấp cấp: Mức độ ${m.v}.` };
+    }
+  },
+  {
+    id: 'curb65', spec: 'pulm', short: 'CURB-65 / CRB-65',
+    vi: 'CURB-65 / CRB-65 — Viêm phổi cộng đồng (CAP)',
+    en: 'CURB-65 Severity Score for Pneumonia',
+    sub: 'Đánh giá độ nặng và quyết định nơi điều trị (Ngoại trú / Nội trú / ICU).',
+    guide: 'CURB-65: Lim et al. 2003; BTS / ATS-IDSA',
+    kw: 'curb65 crb65 viem phoi cap pneumonia ho hap',
+    inputs: [
+      { k:'c', t:'chk', pts:'+1', vi:'C — Lú lẫn mới xuất hiện', en:'New-onset confusion' },
+      { k:'u', t:'chk', pts:'+1', vi:'U — Urea > 7 mmol/L (hoặc BUN > 19 mg/dL) [Bỏ qua nếu dùng CRB-65]', en:'Urea > 7 mmol/L' },
+      { k:'r', t:'chk', pts:'+1', vi:'R — Nhịp thở ≥ 30 lần/phút', en:'Respiratory rate ≥ 30/min' },
+      { k:'b', t:'chk', pts:'+1', vi:'B — Huyết áp thấp (HATT < 90 hoặc HATTr ≤ 60 mmHg)', en:'BP < 90/60 mmHg' },
+      { k:'a', t:'chk', pts:'+1', vi:'65 — Tuổi ≥ 65', en:'Age ≥ 65 years' }
+    ],
+    calc: (s) => {
+      const sc = ['c','u','r','b','a'].reduce((acc,k)=>acc+(s[k]?1:0),0);
+      const lv = sc<=1?'low':sc===2?'moderate':'very-high';
+      const bVi = sc<=1?'Thấp (Ngoại trú)':sc===2?'Vừa (Nhập viện)':'Cao (Cân nhắc ICU)';
+      return { val:sc, unit:'/ 5 điểm', lv, bVi, vi:sc<=1?'Tử vong 30d <3%. Có thể điều trị ngoại trú nếu không giảm oxy máu.':sc===2?'Tử vong 30d ~9%. Chỉ định nhập viện nội trú.':'Tử vong 30d 15–40%. Điều trị tích cực, cân nhắc ICU (đặc biệt ≥4đ).', en:`CURB-65 = ${sc}/5.`, emr:`CURB-65: ${sc}/5 điểm (${bVi}).` };
+    }
+  },
+  {
+    id: 'pf', spec: 'pulm', short: 'Tỷ số P/F & S/F (ARDS)',
+    vi: 'Tỷ số PaO₂/FiO₂ (P/F) & SpO₂/FiO₂ (S/F)',
+    en: 'PaO₂/FiO₂ & SpO₂/FiO₂ Ratio (ARDS)',
+    sub: 'Đánh giá mức độ suy hô hấp giảm oxy máu và phân độ ARDS theo Global ARDS 2024.',
+    guide: 'Global ARDS 2024',
+    kw: 'pf sf pao2 fio2 spo2 ards oxy mau ho hap',
+    inputs: [
+      { k:'pao2', t:'num', vi:'PaO₂ (Khí máu động mạch)', en:'PaO₂', def:80, u:'mmHg' },
+      { k:'spo2', t:'num', vi:'SpO₂ (khi không có khí máu, ≤97%)', en:'SpO₂', def:94, u:'%' },
+      { k:'fio2', t:'num', vi:'FiO₂ (21% đến 100%)', en:'FiO₂ (%)', def:40, u:'%' }
+    ],
+    calc: (s) => {
+      const f = (+s.fio2||21)/100, pf = Math.round((+s.pao2||80)/f), sf = Math.round((+s.spo2||94)/f);
+      const lv = pf>300?'low':pf>200?'moderate':pf>100?'high':'very-high';
+      const bVi = pf>300?'Bình thường (>300)':pf>200?'ARDS nhẹ (201–300)':pf>100?'ARDS TB (101–200)':'ARDS nặng (≤100)';
+      return { val:pf, unit:'mmHg (P/F)', lv, bVi, vi:`P/F = ${pf} mmHg (${bVi}). Tỷ số S/F = ${sf} (S/F ≤ 315 tương đương P/F ≤ 300).`, en:`PaO₂/FiO₂ = ${pf} mmHg | SpO₂/FiO₂ = ${sf}.`, emr:`P/F: ${pf} mmHg (${bVi}), S/F: ${sf}.` };
+    }
+  },
+
+  // ==================== III. NỘI TIẾT & CHUYỂN HÓA (8) ====================
+  {
+    id: 'score2dm', spec: 'endo', short: 'SCORE2-Diabetes',
+    vi: 'SCORE2-Diabetes (Nguy cơ tim mạch 10 năm ở ĐTĐ típ 2)',
+    en: 'SCORE2-Diabetes 10-Year CVD Risk',
+    sub: 'Phân tầng nguy cơ tim mạch 10 năm cho BN ĐTĐ típ 2 (40–69 tuổi, chưa có ASCVD/TOD nặng).',
+    guide: 'ESC 2023 DM / ADA 2025–2026',
+    kw: 'score2-diabetes dai thao duong tim mach hba1c egfr',
+    inputs: [
+      { k:'ascvd', t:'chk', pts:'Rất cao', vi:'ĐÃ CÓ bệnh tim mạch xơ vữa (ASCVD) hoặc tổn thương cơ quan đích nặng (eGFR <45, uACR >300)', en:'Established ASCVD or Severe Target-Organ Damage' },
+      { k:'age', t:'num', vi:'Tuổi hiện tại (40–69)', en:'Age', def:58, u:'tuổi' },
+      { k:'sex', t:'radio', row2:true, vi:'Giới tính', en:'Sex', def:'male', opts:[{v:'male',l:'Nam'},{v:'female',l:'Nữ'}] },
+      { k:'smoke', t:'radio', row2:true, vi:'Hút thuốc lá', en:'Smoking', def:'0', opts:[{v:'0',l:'Không'},{v:'1',l:'Có'}] },
+      { k:'sbp', t:'num', vi:'Huyết áp tâm thu (HATT)', en:'Systolic BP', def:135, u:'mmHg' },
+      { k:'tc', t:'num', vi:'Cholesterol toàn phần', en:'Total Cholesterol', def:5.2, ut:{si:'mmol/L',cv:'mg/dL',f:38.67} },
+      { k:'hdl', t:'num', vi:'HDL-Cholesterol', en:'HDL-C', def:1.2, ut:{si:'mmol/L',cv:'mg/dL',f:38.67} },
+      { k:'dmAge', t:'num', vi:'Tuổi lúc chẩn đoán ĐTĐ', en:'Age at DM diagnosis', def:52, u:'tuổi' },
+      { k:'hba1c', t:'num', vi:'HbA1c', en:'HbA1c (%)', def:7.2, u:'%' },
+      { k:'egfr', t:'num', vi:'eGFR (CKD-EPI)', en:'eGFR', def:80, u:'mL/min' },
+      { k:'reg', t:'select', vi:'Phân vùng nguy cơ dân số', en:'Risk Region', def:'low', opts:[{v:'low',l:'Thấp (Low)'},{v:'moderate',l:'Trung bình (Moderate)'},{v:'high',l:'Cao (High)'},{v:'very-high',l:'Rất cao (Very High)'}] }
+    ],
+    calc: (s) => {
+      if (s.ascvd) return { val:'Rất cao', unit:'(ASCVD / TOD)', lv:'very-high', bVi:'Nguy cơ rất cao', vi:'Tự động thuộc nhóm NGUY CƠ RẤT CAO. Mục tiêu LDL-C < 1.4 mmol/L (<55 mg/dL); ưu tiên SGLT2i và/hoặc GLP-1 RA.', en:'Automatic Very High CVD Risk.', emr:'SCORE2-Diabetes: Nguy cơ RẤT CAO (có ASCVD/TOD nặng).' };
+      const r = calcSCORE2Diabetes(+s.age||58, s.sex, s.smoke==='1', +s.sbp||135, +s.tc||5.2, +s.hdl||1.2, +s.dmAge||52, +s.hba1c||7.2, +s.egfr||80, s.reg);
+      const lv = r<5?'low':r<10?'moderate':r<20?'high':'very-high';
+      const bVi = r<5?'Thấp (<5%)':r<10?'Trung bình (5–<10%)':r<20?'Cao (10–<20%)':'Rất cao (≥20%)';
+      const ldl = r>=20?'< 1.4 mmol/L (<55 mg/dL)':r>=10?'< 1.8 mmol/L (<70 mg/dL)':'< 2.6 mmol/L (<100 mg/dL)';
+      return { val:r.toFixed(1)+'%', unit:'10 năm', lv, bVi, vi:`Mục tiêu LDL-C: ${ldl}. ${r>=10?'Cân nhắc SGLT2i hoặc GLP-1 RA để bảo vệ tim mạch.':'Kiểm soát tốt đường huyết, HA & lối sống.'}`, en:`SCORE2-Diabetes 10-year risk: ${r.toFixed(1)}%.`, emr:`SCORE2-Diabetes: ${r.toFixed(1)}% (${bVi}).` };
+    }
+  },
+  {
+    id: 'bmi', spec: 'endo', short: 'BMI (Châu Á) & BSA',
+    vi: 'BMI (Chuẩn Châu Á – IDI & WPRO) & Diện tích da (BSA)',
+    en: 'Asian BMI, Mosteller BSA & Ideal Body Weight',
+    sub: 'Phân loại thừa cân/béo phì phù hợp thể trạng người Việt Nam kèm BSA và cân nặng lý tưởng.',
+    guide: 'IDI & WPRO 2000; Mosteller 1987',
+    kw: 'bmi bsa ibw can nang chieu cao beo phi dien tich da',
+    inputs: [
+      { k:'wt', t:'num', vi:'Cân nặng', en:'Weight', def:62, u:'kg' },
+      { k:'ht', t:'num', vi:'Chiều cao', en:'Height', def:165, u:'cm' },
+      { k:'sex', t:'radio', row2:true, vi:'Giới tính (để tính cân nặng lý tưởng)', en:'Sex (for IBW)', def:'male', opts:[{v:'male',l:'Nam'},{v:'female',l:'Nữ'}] }
+    ],
+    calc: (s) => {
+      const w = +s.wt||62, hcm = +s.ht||165, hm = hcm/100;
+      const bmi = w/(hm*hm), bsa = Math.sqrt((w*hcm)/3600);
+      const ibw = (s.sex==='male'?50:45.5) + 2.3 * Math.max(0, (hcm/2.54) - 60);
+      let lv='low', bVi='Bình thường (18.5–22.9)';
+      if (bmi<18.5){lv='moderate';bVi='Gầy / Thiếu cân (<18.5)';}
+      else if (bmi>=30){lv='very-high';bVi='Béo phì độ II (≥30)';}
+      else if (bmi>=25){lv='high';bVi='Béo phì độ I (25–29.9)';}
+      else if (bmi>=23){lv='moderate';bVi='Thừa cân (23–24.9)';}
+      return { val:bmi.toFixed(1), unit:'kg/m²', lv, bVi, vi:`Phân loại Châu Á (IDI & WPRO): ${bVi}.`, en:`BMI = ${bmi.toFixed(1)} kg/m² | BSA = ${bsa.toFixed(2)} m² | IBW = ${ibw.toFixed(1)} kg.`, extra:`<strong>Diện tích da (BSA):</strong> ${bsa.toFixed(2)} m² &nbsp;|&nbsp; <strong>Cân nặng lý tưởng (IBW):</strong> ${ibw.toFixed(1)} kg`, emr:`BMI: ${bmi.toFixed(1)} kg/m2 (${bVi}); BSA: ${bsa.toFixed(2)} m2.` };
+    }
+  },
+  {
+    id: 'glucose', spec: 'endo', short: 'Đường huyết & HbA1c ↔ eAG',
+    vi: 'Chuyển đổi Đường huyết & HbA1c ↔ eAG',
+    en: 'Glucose Converter & Estimated Average Glucose',
+    sub: 'Quy đổi nhanh mmol/L ↔ mg/dL và ước tính đường huyết trung bình 3 tháng theo ADA 2026.',
+    guide: 'ADA 2026',
+    kw: 'glucose duong huyet hba1c eag mmol mgdl dai thao duong',
+    inputs: [
+      { k:'glu', t:'num', vi:'Đường huyết (Glucose)', en:'Blood Glucose', def:7.0, ut:{si:'mmol/L',cv:'mg/dL',f:18.018} },
+      { k:'a1c', t:'num', vi:'HbA1c (%)', en:'HbA1c (%)', def:7.0, u:'%' }
+    ],
+    calc: (s) => {
+      const g = +s.glu||7.0, a = +s.a1c||7.0;
+      const eagM = 1.59*a - 2.59, eagMg = 28.7*a - 46.7;
+      return { val:eagM.toFixed(1)+' mmol/L', unit:`eAG (${Math.round(eagMg)} mg/dL)`, lv:a<6.5?'low':a<=7.5?'moderate':'high', bVi:`HbA1c ${a.toFixed(1)}%`, vi:`Đường huyết: ${g.toFixed(1)} mmol/L = ${Math.round(g*18.018)} mg/dL. Với HbA1c ${a.toFixed(1)}%, eAG = ${eagM.toFixed(1)} mmol/L (${Math.round(eagMg)} mg/dL).`, en:`Glucose: ${g.toFixed(1)} mmol/L (${Math.round(g*18.018)} mg/dL) | eAG: ${eagM.toFixed(1)} mmol/L.`, emr:`Glucose: ${g.toFixed(1)} mmol/L; HbA1c ${a}% (eAG ${eagM.toFixed(1)} mmol/L).` };
+    }
+  },
+  {
+    id: 'corr_na', spec: 'endo', short: 'Natri hiệu chỉnh (Đường huyết)',
+    vi: 'Natri hiệu chỉnh theo Đường huyết (Katz & Hillier)',
+    en: 'Corrected Sodium in Hyperglycemia',
+    sub: 'Tính nồng độ Natri thực trong nhiễm toan ceton (DKA) và tăng áp lực thẩm thấu (HHS).',
+    guide: 'ADA DKA/HHS 2024/2026',
+    kw: 'natri hieu chinh sodium katz hillier dka hhs tang duong huyet',
+    inputs: [
+      { k:'na', t:'num', vi:'Natri máu đo được (Na⁺)', en:'Measured Sodium', def:130, u:'mmol/L' },
+      { k:'glu', t:'num', vi:'Đường huyết (Glucose)', en:'Serum Glucose', def:25, ut:{si:'mmol/L',cv:'mg/dL',f:18.018} }
+    ],
+    calc: (s) => {
+      const na = +s.na||130, g = +s.glu||25, d = Math.max(0,(g-5.55)/5.55);
+      const kz = na+1.6*d, hl = na+2.4*d, useH = g>22.2, main = useH?hl:kz;
+      return { val:main.toFixed(1), unit:'mmol/L', lv:(main<135||main>145)?'high':'low', bVi:useH?'Ưu tiên Hillier (Glu >22.2)':'Công thức Katz', vi:`Katz (+1.6): ${kz.toFixed(1)} mmol/L | Hillier (+2.4): ${hl.toFixed(1)} mmol/L. Dùng Na⁺ hiệu chỉnh để chọn dịch truyền NaCl 0.9% hay 0.45%.`, en:`Corrected Na⁺: ${kz.toFixed(1)} (Katz) / ${hl.toFixed(1)} (Hillier) mmol/L.`, emr:`Na+ hiệu chỉnh: ${main.toFixed(1)} mmol/L (Katz ${kz.toFixed(1)}, Hillier ${hl.toFixed(1)}).` };
+    }
+  },
+  {
+    id: 'osm_ag', spec: 'endo', short: 'Áp lực thẩm thấu & Anion Gap',
+    vi: 'Áp lực thẩm thấu máu & Khoảng trống Anion hiệu chỉnh',
+    en: 'Serum Osmolality & Albumin-Corrected Anion Gap',
+    sub: 'Đánh giá HHS (ALTT > 320 mOsm/kg) và toan chuyển hóa tăng khoảng trống Anion.',
+    guide: 'Anion Gap hiệu chỉnh albumin: Figge et al. 1998; ADA / ICU',
+    kw: 'osmolality ap luc tham thau anion gap dka hhs toan chuyen hoa',
+    inputs: [
+      { k:'na', t:'num', vi:'Natri (Na⁺)', en:'Sodium', def:140, u:'mmol/L' },
+      { k:'cl', t:'num', vi:'Clo (Cl⁻)', en:'Chloride', def:102, u:'mmol/L' },
+      { k:'hco3', t:'num', vi:'Bicarbonate (HCO₃⁻)', en:'Bicarbonate', def:18, u:'mmol/L' },
+      { k:'glu', t:'num', vi:'Glucose', en:'Glucose', def:15, ut:{si:'mmol/L',cv:'mg/dL',f:18.018} },
+      { k:'urea', t:'num', vi:'Urea máu', en:'Urea', def:8, u:'mmol/L' },
+      { k:'alb', t:'num', vi:'Albumin máu', en:'Albumin', def:32, ut:{si:'g/L',cv:'g/dL',f:0.1} }
+    ],
+    calc: (s) => {
+      const osm = 2*(+s.na||140)+(+s.glu||15)+(+s.urea||8);
+      const ag = (+s.na||140)-(+s.cl||102)-(+s.hco3||18);
+      const cag = ag + 0.25*(40-(+s.alb||40));
+      const lv = (osm>320||cag>16)?'very-high':(cag>12||osm>295)?'moderate':'low';
+      return { val:Math.round(osm)+' mOsm', unit:`cAG: ${cag.toFixed(1)}`, lv, bVi:osm>320?'Tăng ALTT nặng (>320)':cag>12?'Tăng Anion Gap (>12)':'Bình thường', vi:`Áp lực thẩm thấu = ${osm.toFixed(1)} mOsm/kg (BT 275–295). Anion Gap đo = ${ag.toFixed(1)}, hiệu chỉnh Albumin = ${cag.toFixed(1)} mmol/L.`, en:`Osmolality = ${osm.toFixed(1)} mOsm/kg | Corrected AG = ${cag.toFixed(1)} mmol/L.`, emr:`ALTT: ${osm.toFixed(1)} mOsm/kg; Anion Gap hiệu chỉnh: ${cag.toFixed(1)} mmol/L.` };
+    }
+  },
+  {
+    id: 'bwps', spec: 'endo', short: 'Burch-Wartofsky (Bão giáp)',
+    vi: 'Burch-Wartofsky (BWPS) — Cơn bão giáp',
+    en: 'Burch-Wartofsky Point Scale for Thyroid Storm',
+    sub: 'Chẩn đoán sớm cơn bão giáp (≥45: rất gợi ý bão giáp; 25–44: dọa bão giáp).',
+    guide: 'Burch & Wartofsky 1993; ATA',
+    kw: 'burch wartofsky bwps bao giap cuong giap thyroid storm',
+    inputs: [
+      { k:'temp', t:'select', vi:'Nhiệt độ cơ thể', en:'Temperature (°C)', def:'5', opts:[{v:'0',l:'< 37.2°C (0đ)'},{v:'5',l:'37.2–37.7°C (+5đ)'},{v:'10',l:'37.8–38.2°C (+10đ)'},{v:'15',l:'38.3–38.8°C (+15đ)'},{v:'20',l:'38.9–39.3°C (+20đ)'},{v:'25',l:'39.4–39.9°C (+25đ)'},{v:'30',l:'≥ 40.0°C (+30đ)'}] },
+      { k:'cns', t:'select', vi:'Thần kinh trung ương', en:'CNS Effects', def:'0', opts:[{v:'0',l:'Không (0đ)'},{v:'10',l:'Nhẹ: Kích thích (+10đ)'},{v:'20',l:'Vừa: Mê sảng, ngủ gà (+20đ)'},{v:'30',l:'Nặng: Co giật, hôn mê (+30đ)'}] },
+      { k:'gi', t:'select', vi:'Tiêu hóa – Gan mật', en:'GI-Hepatic', def:'0', opts:[{v:'0',l:'Không (0đ)'},{v:'10',l:'Vừa: Tiêu chảy, nôn, đau bụng (+10đ)'},{v:'20',l:'Nặng: Vàng da không rõ nguyên nhân (+20đ)'}] },
+      { k:'hr', t:'select', vi:'Nhịp tim nhanh', en:'Tachycardia (bpm)', def:'5', opts:[{v:'0',l:'< 90 (0đ)'},{v:'5',l:'90–109 (+5đ)'},{v:'10',l:'110–119 (+10đ)'},{v:'15',l:'120–129 (+15đ)'},{v:'20',l:'130–139 (+20đ)'},{v:'25',l:'≥ 140 (+25đ)'}] },
+      { k:'hf', t:'select', vi:'Suy tim sung huyết', en:'Heart Failure', def:'0', opts:[{v:'0',l:'Không (0đ)'},{v:'5',l:'Nhẹ: Phù chân (+5đ)'},{v:'10',l:'Vừa: Ran ẩm đáy phổi (+10đ)'},{v:'15',l:'Nặng: Phù phổi cấp (+15đ)'}] },
+      { k:'af', t:'chk', pts:'+10', vi:'Rung nhĩ', en:'Atrial Fibrillation' },
+      { k:'pr', t:'chk', pts:'+10', vi:'Có yếu tố thúc đẩy (nhiễm trùng, phẫu thuật, ngưng thuốc...)', en:'Precipitating Event' }
+    ],
+    calc: (s) => {
+      const sc = (+s.temp)+(+s.cns)+(+s.gi)+(+s.hr)+(+s.hf)+(s.af?10:0)+(s.pr?10:0);
+      const lv = sc>=45?'very-high':sc>=25?'high':'low';
+      const bVi = sc>=45?'Cơn bão giáp (≥45)':sc>=25?'Dọa bão giáp (25–44)':'Ít khả năng (<25)';
+      return { val:sc, unit:'điểm', lv, bVi, vi:sc>=45?'Cấp cứu nội tiết! Khởi trị PTU/Methimazole, Iod (sau 1h), Chẹn beta, Corticoid & hồi sức.':sc>=25?'Dọa bão giáp — nhập viện theo dõi sát và cân nhắc điều trị tích cực sớm.':'Ít khả năng cơn bão giáp.', en:`BWPS = ${sc} pts.`, emr:`Burch-Wartofsky: ${sc} điểm (${bVi}).` };
+    }
+  },
+  {
+    id: 'findrisc', spec: 'endo', short: 'FINDRISC (Sàng lọc ĐTĐ)',
+    vi: 'FINDRISC — Sàng lọc Nguy cơ Đái tháo đường típ 2',
+    en: 'Finnish Diabetes Risk Score',
+    sub: 'Ước tính nguy cơ mắc ĐTĐ típ 2 trong 10 năm tại phòng khám ngoại trú.',
+    guide: 'FINDRISC: Lindström & Tuomilehto 2003; IDF',
+    kw: 'findrisc sang loc dai thao duong tip 2 t2dm',
+    inputs: [
+      { k:'age', t:'select', vi:'Tuổi', en:'Age', def:'2', opts:[{v:'0',l:'< 45 tuổi (0đ)'},{v:'2',l:'45–54 (+2đ)'},{v:'3',l:'55–64 (+3đ)'},{v:'4',l:'> 64 (+4đ)'}] },
+      { k:'bmi', t:'select', vi:'BMI', en:'BMI', def:'1', opts:[{v:'0',l:'< 25 (0đ)'},{v:'1',l:'25–30 (+1đ)'},{v:'3',l:'> 30 (+3đ)'}] },
+      { k:'wst', t:'select', vi:'Vòng eo (Nam / Nữ)', en:'Waist', def:'3', opts:[{v:'0',l:'Nam <94 | Nữ <80 cm (0đ)'},{v:'3',l:'Nam 94–102 | Nữ 80–88 cm (+3đ)'},{v:'4',l:'Nam >102 | Nữ >88 cm (+4đ)'}] },
+      { k:'act', t:'radio', row2:true, vi:'Vận động ≥ 30 phút/ngày', en:'Daily activity ≥30m', def:'0', opts:[{v:'0',l:'Có (0đ)'},{v:'2',l:'Không (+2đ)'}] },
+      { k:'veg', t:'radio', row2:true, vi:'Ăn rau/trái cây hàng ngày', en:'Daily vegetables', def:'0', opts:[{v:'0',l:'Có (0đ)'},{v:'1',l:'Không (+1đ)'}] },
+      { k:'htn', t:'chk', pts:'+2', vi:'Đã từng dùng thuốc điều trị tăng huyết áp', en:'History of HTN meds' },
+      { k:'glu', t:'chk', pts:'+5', vi:'Đã từng phát hiện đường huyết cao', en:'History of high glucose' },
+      { k:'fam', t:'select', vi:'Tiền sử gia đình mắc ĐTĐ', en:'Family history', def:'0', opts:[{v:'0',l:'Không (0đ)'},{v:'3',l:'Họ hàng bậc 2 (+3đ)'},{v:'5',l:'Họ hàng bậc 1: Cha mẹ, anh chị em, con (+5đ)'}] }
+    ],
+    calc: (s) => {
+      const sc = (+s.age)+(+s.bmi)+(+s.wst)+(+s.act)+(+s.veg)+(s.htn?2:0)+(s.glu?5:0)+(+s.fam);
+      const pct = sc<7?'1%':sc<=11?'4%':sc<=14?'17%':sc<=20?'33%':'50%';
+      const lv = sc<12?'low':sc<=14?'moderate':sc<=20?'high':'very-high';
+      const bVi = sc<7?'Thấp (1%)':sc<=11?'Hơi tăng (4%)':sc<=14?'Trung bình (17%)':sc<=20?'Cao (33%)':'Rất cao (50%)';
+      return { val:sc, unit:`/ 26đ (${pct})`, lv, bVi, vi:sc>=15?'Nguy cơ cao — chỉ định làm Đường huyết đói / HbA1c / OGTT tầm soát ngay.':'Duy trì cân nặng hợp lý và vận động đều đặn.', en:`FINDRISC = ${sc}/26 (10-yr risk ~${pct}).`, emr:`FINDRISC: ${sc}/26 điểm (Nguy cơ ĐTĐ 10 năm: ${bVi}).` };
+    }
+  },
+  {
+    id: 'lt4', spec: 'endo', short: 'Liều Levothyroxine (Suy giáp)',
+    vi: 'Tính liều Levothyroxine (LT4) theo cân nặng',
+    en: 'Weight-Based Levothyroxine Dosing',
+    sub: 'Ước tính liều thay thế (1.6 mcg/kg/ngày) và điều chỉnh an toàn cho người cao tuổi/bệnh mạch vành.',
+    guide: 'ATA Hypothyroidism 2014',
+    kw: 'levothyroxine lt4 suy giap hypothyroidism lieu thuoc',
+    inputs: [
+      { k:'wt', t:'num', vi:'Cân nặng (hoặc cân nặng lý tưởng nếu béo phì)', en:'Weight', def:55, u:'kg' },
+      { k:'rk', t:'radio', vi:'Nhóm đối tượng', en:'Patient Profile', def:'std', opts:[
+        {v:'std',l:'Người lớn < 65 tuổi, không bệnh mạch vành'},
+        {v:'eld',l:'Người ≥ 65 tuổi hoặc có bệnh mạch vành (CAD)'},
+        {v:'prg',l:'Phụ nữ mang thai (nhu cầu tăng ~25%)'}
+      ]}
+    ],
+    calc: (s) => {
+      const full = Math.round(((+s.wt||55)*1.6)/12.5)*12.5;
+      if (s.rk === 'eld') return { val:'12.5–25', unit:'mcg/ngày', lv:'moderate', bVi:'Khởi liều thấp', vi:`Khởi đầu 12.5–25 mcg/ngày, tăng dần mỗi 4–6 tuần theo TSH để tránh đau thắt ngực/loạn nhịp (liều đích ước tính ~${full} mcg/ngày).`, en:`Start low (12.5–25 mcg/day); est. full dose ~${full} mcg/day.`, emr:`Levothyroxine: Khởi đầu 12.5–25 mcg/ngày (Người cao tuổi/CAD).` };
+      const v = s.rk==='prg'?Math.round((full*1.25)/12.5)*12.5:full;
+      return { val:v, unit:'mcg/ngày', lv:'low', bVi:s.rk==='prg'?'Liều thai kỳ':'Liều chuẩn (1.6 mcg/kg)', vi:`Uống 1 lần lúc đói (trước ăn sáng 30–60 phút). Kiểm tra lại TSH sau 6–8 tuần.`, en:`Estimated LT4 dose: ${v} mcg/day.`, emr:`Levothyroxine ước tính: ${v} mcg/ngày.` };
+    }
+  },
+
+  // ==================== IV. THẬN - TIẾT NIỆU (6) ====================
+  {
+    id: 'egfr', spec: 'nephro', short: 'eGFR (CKD-EPI 2021)',
+    vi: 'eGFR — Mức lọc cầu thận (CKD-EPI 2021 & 2009)',
+    en: 'CKD-EPI Creatinine Equation (2021 Race-Free)',
+    sub: 'Công thức chuẩn KDIGO 2024/2026 không phụ thuộc chủng tộc. Mặc định nhập Creatinine µmol/L.',
+    guide: 'KDIGO 2024/2026',
+    kw: 'egfr ckd-epi muc loc cau than creatinine than',
+    inputs: [
+      { k:'cr', t:'num', vi:'Creatinine huyết thanh', en:'Serum Creatinine', def:95, ut:{si:'µmol/L',cv:'mg/dL',f:1/88.4} },
+      { k:'age', t:'num', vi:'Tuổi', en:'Age', def:55, u:'tuổi' },
+      { k:'sex', t:'radio', row2:true, vi:'Giới tính', en:'Sex', def:'male', opts:[{v:'male',l:'Nam'},{v:'female',l:'Nữ'}] }
+    ],
+    calc: (s) => {
+      const scr = (+s.cr||95)/88.4, age = +s.age||55, fem = s.sex==='female';
+      const k = fem?0.7:0.9;
+      const e21 = Math.round(142 * Math.pow(Math.min(scr/k,1), fem?-0.241:-0.302) * Math.pow(Math.max(scr/k,1), -1.200) * Math.pow(0.9938, age) * (fem?1.012:1));
+      const e09 = Math.round(141 * Math.pow(Math.min(scr/k,1), fem?-0.329:-0.411) * Math.pow(Math.max(scr/k,1), -1.209) * Math.pow(0.993, age) * (fem?1.018:1));
+      let g='G1 (Bình thường)', lv='low';
+      if (e21<15){g='G5 (Suy thận GĐ cuối)';lv='very-high';}
+      else if (e21<30){g='G4 (Giảm nặng)';lv='very-high';}
+      else if (e21<45){g='G3b (Giảm vừa–nặng)';lv='high';}
+      else if (e21<60){g='G3a (Giảm nhẹ–vừa)';lv='moderate';}
+      else if (e21<90){g='G2 (Giảm nhẹ)';lv='low';}
+      return { val:e21, unit:'mL/min/1.73m²', lv, bVi:g, vi:`Phân độ chức năng thận KDIGO: ${g}. Kết hợp uACR để phân tầng nguy cơ CKD.`, en:`CKD-EPI 2021: ${e21} | CKD-EPI 2009: ${e09} mL/min/1.73m².`, extra:`<strong>CKD-EPI 2021 (Chuẩn):</strong> ${e21} mL/min/1.73m²<br><strong>CKD-EPI 2009 (Đối chiếu):</strong> ${e09} mL/min/1.73m²`, emr:`eGFR (CKD-EPI 2021): ${e21} mL/min/1.73m2 (${g}).` };
+    }
+  },
+  {
+    id: 'crcl', spec: 'nephro', short: 'CrCl (Cockcroft-Gault)',
+    vi: 'Độ thanh thải Creatinine — Cockcroft-Gault',
+    en: 'Creatinine Clearance (Drug Dosing)',
+    sub: 'Tiêu chuẩn bắt buộc để hiệu chỉnh liều thuốc chống đông (NOACs) và kháng sinh thải qua thận.',
+    guide: 'Cockcroft & Gault 1976; dược lâm sàng / ESC',
+    kw: 'crcl cockcroft gault chinh lieu thuoc noac khang sinh thanh thai',
+    inputs: [
+      { k:'age', t:'num', vi:'Tuổi', en:'Age', def:65, u:'tuổi' },
+      { k:'wt', t:'num', vi:'Cân nặng thực tế', en:'Actual Weight', def:60, u:'kg' },
+      { k:'sex', t:'radio', row2:true, vi:'Giới tính', en:'Sex', def:'male', opts:[{v:'male',l:'Nam'},{v:'female',l:'Nữ (× 0.85)'}] },
+      { k:'cr', t:'num', vi:'Creatinine huyết thanh', en:'Serum Creatinine', def:110, ut:{si:'µmol/L',cv:'mg/dL',f:1/88.4} }
+    ],
+    calc: (s) => {
+      let c = ((140-(+s.age||65))*(+s.wt||60))/(72*((+s.cr||110)/88.4));
+      if (s.sex==='female') c *= 0.85;
+      const v = Math.round(c);
+      const lv = v<30?'very-high':v<50?'high':v<60?'moderate':'low';
+      const note = v<15?'Chống chỉ định hầu hết NOACs; chỉnh liều tối đa các thuốc thải qua thận.':v<30?'Chống chỉ định Dabigatran; thận trọng/giảm liều Rivaroxaban, Apixaban, Edoxaban và kháng sinh.':v<50?'Cần giảm liều Rivaroxaban (15mg/ngày), Edoxaban (30mg/ngày) và nhiều kháng sinh.':'Đạt mức dùng liều chuẩn cho đa số thuốc.';
+      return { val:v, unit:'mL/phút', lv, bVi:v<50?'Cần chỉnh liều thuốc':'Đạt liều chuẩn', vi:note, en:`CrCl (Cockcroft-Gault) = ${v} mL/min.`, emr:`CrCl (Cockcroft-Gault): ${v} mL/phút.` };
+    }
+  },
+  {
+    id: 'kdigo_ckd', spec: 'nephro', short: 'KDIGO Bệnh thận mạn (G–A)',
+    vi: 'Phân giai đoạn & Ma trận Nguy cơ Bệnh thận mạn',
+    en: 'KDIGO CKD Staging & Risk Matrix (2024/2026)',
+    sub: 'Kết hợp eGFR và uACR (mg/mmol hoặc mg/g) để xác định mức nguy cơ trên ma trận màu KDIGO.',
+    guide: 'KDIGO 2024/2026',
+    kw: 'kdigo ckd benh than man uacr albumin nieu ma tran',
+    inputs: [
+      { k:'egfr', t:'num', vi:'eGFR (CKD-EPI)', en:'eGFR', def:52, u:'mL/min' },
+      { k:'uacr', t:'num', vi:'uACR (Albumin/Creatinine niệu)', en:'Urine ACR', def:5.5, ut:{si:'mg/mmol',cv:'mg/g',f:8.84} }
+    ],
+    calc: (s) => {
+      const e = +s.egfr||50, a = +s.uacr||0;
+      const gi = e>=90?0:e>=60?1:e>=45?2:e>=30?3:e>=15?4:5;
+      const gl = ['G1','G2','G3a','G3b','G4','G5'][gi];
+      const ai = a<3?0:a<=30?1:2;
+      const mat = [[0,1,2],[0,1,2],[1,2,3],[2,3,3],[3,3,3],[3,3,3]];
+      const r = mat[gi][ai];
+      const lv = ['low','moderate','high','very-high'][r];
+      const bVi = ['Nguy cơ thấp','Trung bình','Nguy cơ cao','Nguy cơ rất cao'][r];
+      const mon = ['Theo dõi 1 lần/năm (nếu có CKD).','Theo dõi 1 lần/năm; kiểm soát HA & cân nhắc RASi/SGLT2i.','Theo dõi 2 lần/năm; chỉ định RASi + SGLT2i bảo vệ thận.','Theo dõi 3–4+ lần/năm; hội chẩn chuyên khoa Thận học sớm.'][r];
+      const gNames = ['G1 (≥90)','G2 (60–89)','G3a (45–59)','G3b (30–44)','G4 (15–29)','G5 (<15)'];
+      const tbl = `<table class="kdigo-tbl"><tr><th>eGFR \\ uACR</th><th>A1 (&lt;3)</th><th>A2 (3–30)</th><th>A3 (&gt;30)</th></tr>` +
+        mat.map((row,i)=>`<tr><th>${gNames[i]}</th>${row.map((c,j)=>`<td class="km-${c} ${i===gi&&j===ai?'km-active':''}">${i===gi&&j===ai?'●':''}</td>`).join('')}</tr>`).join('') + `</table>`;
+      return { val:`${gl}–A${ai+1}`, unit:'', lv, bVi, vi:`Giai đoạn ${gl}A${ai+1}. ${mon}`, en:`KDIGO CKD Stage ${gl}A${ai+1}.`, extra:`<strong>Ma trận nguy cơ KDIGO (uACR mg/mmol):</strong>${tbl}`, emr:`KDIGO CKD: Giai đoạn ${gl}A${ai+1} (${bVi}).` };
+    }
+  },
+  {
+    id: 'kdigo_aki', spec: 'nephro', short: 'KDIGO Tổn thương thận cấp (AKI)',
+    vi: 'Phân giai đoạn Tổn thương thận cấp (KDIGO AKI)',
+    en: 'KDIGO Acute Kidney Injury Staging',
+    sub: 'Chẩn đoán và phân độ AKI (Độ 1, 2, 3) theo Creatinine và lưu lượng nước tiểu.',
+    guide: 'KDIGO AKI 2012',
+    kw: 'kdigo aki ton thuong than cap suy than cap creatinine nuoc tieu',
+    inputs: [
+      { k:'base', t:'num', vi:'Creatinine nền (trong 7 ngày qua)', en:'Baseline Cr', def:85, ut:{si:'µmol/L',cv:'mg/dL',f:1/88.4} },
+      { k:'curr', t:'num', vi:'Creatinine hiện tại', en:'Current Cr', def:160, ut:{si:'µmol/L',cv:'mg/dL',f:1/88.4} },
+      { k:'uo', t:'select', vi:'Lưu lượng nước tiểu', en:'Urine Output', def:'0', opts:[
+        {v:'0',l:'Bình thường (≥ 0.5 mL/kg/giờ)'},
+        {v:'1',l:'< 0.5 mL/kg/giờ trong 6–12 giờ (Độ 1)'},
+        {v:'2',l:'< 0.5 mL/kg/giờ trong ≥ 12 giờ (Độ 2)'},
+        {v:'3',l:'< 0.3 mL/kg/giờ ≥ 24h HOẶC vô niệu ≥ 12h (Độ 3)'}
+      ]},
+      { k:'rrt', t:'chk', pts:'Độ 3', vi:'Đã khởi trị thay thế thận (Lọc máu / RRT)', en:'Renal Replacement Therapy' }
+    ],
+    calc: (s) => {
+      const b = +s.base||85, c = +s.curr||85, rt = c/b;
+      let sc = (s.rrt||rt>=3||c>=353.6)?3:rt>=2?2:(rt>=1.5||(c-b)>=26.5)?1:0;
+      const st = Math.max(sc, +s.uo||0);
+      return { val:st===0?'Không AKI':`AKI Độ ${st}`, unit:`(×${rt.toFixed(1)})`, lv:['low','moderate','high','very-high'][st], bVi:st===0?'Không có AKI':`AKI Giai đoạn ${st}`, vi:st===0?'Chưa đạt tiêu chuẩn KDIGO AKI.':'Ngưng thuốc độc thận (NSAIDs, Aminoglycoside, cản quang), tối ưu huyết động & theo dõi điện giải.', en:`KDIGO AKI: ${st===0?'No AKI':'Stage '+st}.`, emr:`KDIGO AKI: ${st===0?'Không AKI':'Độ '+st} (Cr ${b} -> ${c} µmol/L).` };
+    }
+  },
+  {
+    id: 'fena', spec: 'nephro', short: 'FENa (Phân suất thải Natri)',
+    vi: 'Phân suất thải Natri (FENa)',
+    en: 'Fractional Excretion of Sodium',
+    sub: 'Phân biệt AKI trước thận (<1%) với hoại tử ống thận cấp (>2%).',
+    guide: 'FENa: Espinel 1976; Thận học',
+    kw: 'fena phan suat thai natri aki truoc than tai than',
+    inputs: [
+      { k:'una', t:'num', vi:'Natri niệu (Urine Na⁺)', en:'Urine Na', def:18, u:'mmol/L' },
+      { k:'sna', t:'num', vi:'Natri máu (Serum Na⁺)', en:'Serum Na', def:140, u:'mmol/L' },
+      { k:'ucr', t:'num', vi:'Creatinine niệu (Urine Cr)', en:'Urine Cr', def:6000, ut:{si:'µmol/L',cv:'mg/dL',f:1/88.4} },
+      { k:'scr', t:'num', vi:'Creatinine máu (Serum Cr)', en:'Serum Cr', def:180, ut:{si:'µmol/L',cv:'mg/dL',f:1/88.4} }
+    ],
+    calc: (s) => {
+      const f = (((+s.una||18)*(+s.scr||180))/((+s.sna||140)*(+s.ucr||6000)))*100;
+      const lv = f<1?'moderate':f<=2?'info':'high';
+      const bVi = f<1?'<1%: AKI trước thận':f<=2?'1–2%: Trung gian':'>2%: Tổn thương tại thận (ATN)';
+      return { val:f.toFixed(2)+'%', unit:'FENa', lv, bVi, vi:`${bVi}. Nếu đang dùng lợi tiểu, FENa có thể tăng giả — cân nhắc dùng FEUrea.`, en:`FENa = ${f.toFixed(2)}%.`, emr:`FENa: ${f.toFixed(2)}% (${bVi}).` };
+    }
+  },
+  {
+    id: 'fwd', spec: 'nephro', short: 'Thiếu hụt nước tự do (Tăng Na⁺)',
+    vi: 'Lượng nước tự do thiếu hụt (Tăng Natri máu)',
+    en: 'Free Water Deficit in Hypernatremia',
+    sub: 'Lập kế hoạch bù dịch an toàn trong tăng Natri máu (tốc độ hạ tối đa 8–10 mmol/L mỗi 24 giờ).',
+    guide: 'Adrogué & Madias, NEJM 2000',
+    kw: 'free water deficit thieu hut nuoc tu do tang natri mau hypernatremia',
+    inputs: [
+      { k:'na', t:'num', vi:'Natri máu hiện tại', en:'Current Na⁺', def:155, u:'mmol/L' },
+      { k:'tg', t:'num', vi:'Natri máu mục tiêu', en:'Target Na⁺', def:140, u:'mmol/L' },
+      { k:'wt', t:'num', vi:'Cân nặng', en:'Weight', def:60, u:'kg' },
+      { k:'g', t:'select', vi:'Hệ số nước toàn phần (TBW)', en:'TBW Factor', def:'0.6', opts:[{v:'0.6',l:'Nam trưởng thành (0.6)'},{v:'0.5',l:'Nữ trưởng thành / Nam cao tuổi (0.5)'},{v:'0.45',l:'Nữ cao tuổi (0.45)'}] }
+    ],
+    calc: (s) => {
+      const def = Math.max(0, (+s.wt||60)*(+s.g||0.6)*(((+s.na||155)/(+s.tg||140))-1));
+      return { val:def.toFixed(2), unit:'Lít nước tự do', lv:def>3?'high':'moderate', bVi:`Thiếu ~${def.toFixed(1)} L`, vi:`Bù chậm trong 48–72 giờ. KHÔNG hạ Natri máu quá 8–10 mmol/L trong 24 giờ để tránh phù não.`, en:`Free Water Deficit = ${def.toFixed(2)} L (max correction 8–10 mEq/L per 24h).`, emr:`Thiếu hụt nước tự do: ${def.toFixed(2)} L (Na+ ${s.na} -> ${s.tg} mmol/L).` };
+    }
+  },
+  {
+    id: 'news2', spec: 'acute', short: 'NEWS2 (Cảnh báo sớm)',
+    vi: 'NEWS2 — Điểm cảnh báo sớm quốc gia 2',
+    en: 'National Early Warning Score 2',
+    sub: 'Chấm 7 thông số sinh tồn ở người lớn để phát hiện xấu đi cấp và mức đáp ứng. Thang SpO₂ 2 chỉ dùng khi mục tiêu SpO₂ 88–92% (nguy cơ tăng CO₂).',
+    guide: 'Royal College of Physicians 2017',
+    kw: 'news2 canh bao som sinh ton deteriorating spo2 nhip tho mach huyet ap nhiet do acvpu',
+    inputs: [
+      { k:'rr', t:'num', vi:'Nhịp thở', en:'Respiratory rate', def:16, u:'lần/phút' },
+      { k:'scale', t:'radio', row2:true, vi:'Thang SpO₂', en:'SpO₂ scale', def:'1', opts:[{v:'1',l:'Thang 1 (thường)'},{v:'2',l:'Thang 2 (88–92%)'}] },
+      { k:'spo2', t:'num', vi:'SpO₂', en:'Oxygen saturation', def:97, u:'%' },
+      { k:'o2', t:'chk', vi:'Đang thở oxy bổ sung', en:'Supplemental oxygen', pts:'+2' },
+      { k:'sbp', t:'num', vi:'Huyết áp tâm thu', en:'Systolic BP', def:120, u:'mmHg' },
+      { k:'hr', t:'num', vi:'Mạch', en:'Pulse', def:72, u:'lần/phút' },
+      { k:'acvpu', t:'select', vi:'Ý thức (ACVPU)', en:'Consciousness', def:'0', opts:[{v:'0',l:'A — Tỉnh táo'},{v:'3',l:'C/V/P/U — Lú lẫn mới, đáp ứng lời/đau, hoặc không đáp ứng (+3)'}] },
+      { k:'temp', t:'num', vi:'Nhiệt độ', en:'Temperature', def:36.8, u:'°C' }
+    ],
+    calc: (s) => {
+      const rr=+s.rr||0, spo2=+s.spo2||0, sbp=+s.sbp||0, hr=+s.hr||0, temp=+s.temp||0;
+      const pRR = rr<=8?3:rr<=11?1:rr<=20?0:rr<=24?2:3;
+      let pSp;
+      if (s.scale==='2') pSp = spo2<=83?3:spo2<=85?2:spo2<=87?1:spo2<=92?0:(!s.o2?0:spo2<=94?1:spo2<=96?2:3);
+      else pSp = spo2<=91?3:spo2<=93?2:spo2<=95?1:0;
+      const pO2 = s.o2?2:0;
+      const pBP = sbp<=90?3:sbp<=100?2:sbp<=110?1:sbp<=219?0:3;
+      const pHR = hr<=40?3:hr<=50?1:hr<=90?0:hr<=110?1:hr<=130?2:3;
+      const pAC = +s.acvpu||0;
+      const pT = temp<=35?3:temp<=36?1:temp<=38?0:temp<=39?1:2;
+      const parts=[pRR,pSp,pO2,pBP,pHR,pAC,pT], sc=parts.reduce((a,b)=>a+b,0), red=parts.some(x=>x===3);
+      const lv = sc>=7?'very-high':sc>=5?'high':(red||sc>=1)?'moderate':'low';
+      const bVi = sc>=7?'Nguy cơ cao (≥7)':sc>=5?'Nguy cơ trung bình (5–6)':red?'Thấp–trung bình (có mục 3 điểm)':sc>=1?'Nguy cơ thấp (1–4)':'Nguy cơ tối thiểu (0)';
+      const act = sc>=7?'Báo ngay đội cấp cứu/hồi sức, đánh giá khẩn, theo dõi sinh tồn liên tục, cân nhắc chuyển mức chăm sóc cao hơn.'
+        :sc>=5?'Báo bác sĩ ngay, đánh giá khẩn bởi người có năng lực cấp cứu, theo dõi ít nhất mỗi giờ.'
+        :red?'Một thông số đạt 3 điểm: bác sĩ khám khẩn để quyết định tăng theo dõi/chuyển mức chăm sóc, dù tổng điểm thấp.'
+        :sc>=1?'Điều dưỡng đánh giá, quyết định tần suất theo dõi (thường 4–6 giờ/lần) và nhu cầu báo bác sĩ.'
+        :'Tiếp tục theo dõi thường quy (ít nhất 12 giờ/lần).';
+      return { val:sc, unit:'/ 20 điểm', lv, bVi, vi:act,
+        en:`NEWS2 = ${sc}/20 (${bVi}).`,
+        extra:`<strong>Điểm từng mục:</strong> Nhịp thở ${pRR} · SpO₂ ${pSp} · Oxy ${pO2} · HA tâm thu ${pBP} · Mạch ${pHR} · ACVPU ${pAC} · Nhiệt độ ${pT}`,
+        emr:`NEWS2: ${sc}/20 điểm (${bVi}). ${act}` };
+    }
+  },
+  {
+    id: 'qsofa', spec: 'acute', short: 'qSOFA (Sàng lọc nhiễm khuẩn)',
+    vi: 'qSOFA — Sàng lọc nhanh nguy cơ xấu ở nhiễm khuẩn',
+    en: 'quick Sequential Organ Failure Assessment',
+    sub: 'Ba dấu hiệu tại giường ở người nghi nhiễm khuẩn ngoài ICU. qSOFA ≥2 là dấu hiệu cảnh báo, không phải tiêu chuẩn chẩn đoán nhiễm khuẩn huyết và qSOFA thấp không loại trừ.',
+    guide: 'Sepsis-3, JAMA 2016',
+    kw: 'qsofa nhiem khuan huyet sepsis soc nhiem trung rr sbp gcs',
+    inputs: [
+      { k:'rr', t:'num', vi:'Nhịp thở', en:'Respiratory rate (≥22: +1)', def:18, u:'lần/phút' },
+      { k:'sbp', t:'num', vi:'Huyết áp tâm thu', en:'Systolic BP (≤100: +1)', def:118, u:'mmHg' },
+      { k:'gcs', t:'num', vi:'Điểm Glasgow (GCS)', en:'GCS (<15: +1)', def:15, u:'điểm' }
+    ],
+    calc: (s) => {
+      const sc=((+s.rr>=22)?1:0)+((+s.sbp<=100)?1:0)+((+s.gcs<15)?1:0);
+      const hi=sc>=2;
+      return { val:sc, unit:'/ 3 điểm', lv:hi?'high':sc===1?'moderate':'low',
+        bVi:hi?'qSOFA ≥2 — cảnh báo':'qSOFA <2',
+        vi:hi?'Nguy cơ diễn tiến xấu cao hơn: đánh giá ngay rối loạn chức năng cơ quan (SOFA đầy đủ), lactate, cấy máu và nguồn nhiễm; xử trí nhiễm khuẩn huyết theo phác đồ địa phương, không chờ đủ tiêu chuẩn.':'Chưa đạt ngưỡng cảnh báo, nhưng không loại trừ nhiễm khuẩn huyết. Tiếp tục đánh giá lâm sàng, lactate/SOFA khi nghi ngờ và theo dõi sát.',
+        en:`qSOFA = ${sc}/3${hi?' (positive, ≥2)':''}.`,
+        emr:`qSOFA: ${sc}/3 điểm (${hi?'≥2, cảnh báo nguy cơ xấu ở nghi nhiễm khuẩn':'<2'}).` };
+    }
+  },
+  {
+    id: 'gcs', spec: 'acute', short: 'GCS (Glasgow)',
+    vi: 'Thang hôn mê Glasgow — Mắt, Lời, Vận động',
+    en: 'Glasgow Coma Scale',
+    sub: 'Đánh giá mức ý thức 3–15 điểm. Ghi rõ từng thành phần (E–V–M); khi không đánh giá được một thành phần (đặt nội khí quản, phù mắt…) cần ghi chú thay vì cho điểm thấp nhất.',
+    guide: 'Teasdale & Jennett 1974; cập nhật 2014',
+    kw: 'gcs glasgow hon me y thuc mat loi van dong chan thuong so nao',
+    inputs: [
+      { k:'e', t:'select', vi:'Mở mắt (E)', en:'Eye opening', def:'4', opts:[{v:'4',l:'4 — Tự nhiên'},{v:'3',l:'3 — Khi gọi'},{v:'2',l:'2 — Khi gây đau'},{v:'1',l:'1 — Không mở'}] },
+      { k:'v', t:'select', vi:'Đáp ứng lời (V)', en:'Verbal response', def:'5', opts:[{v:'5',l:'5 — Định hướng tốt'},{v:'4',l:'4 — Lú lẫn'},{v:'3',l:'3 — Từ không phù hợp'},{v:'2',l:'2 — Âm thanh khó hiểu'},{v:'1',l:'1 — Không đáp ứng'}] },
+      { k:'m', t:'select', vi:'Đáp ứng vận động (M)', en:'Motor response', def:'6', opts:[{v:'6',l:'6 — Làm theo lệnh'},{v:'5',l:'5 — Định vị kích thích đau'},{v:'4',l:'4 — Co rút tránh đau'},{v:'3',l:'3 — Gập bất thường (mất vỏ)'},{v:'2',l:'2 — Duỗi bất thường (mất não)'},{v:'1',l:'1 — Không đáp ứng'}] }
+    ],
+    calc: (s) => {
+      const e=+s.e, v=+s.v, m=+s.m, sc=e+v+m;
+      const lv=sc<=8?'very-high':sc<=12?'high':sc<=14?'moderate':'low';
+      const bVi=sc<=8?'Hôn mê nặng (≤8)':sc<=12?'Tổn thương trung bình (9–12)':sc<=14?'Giảm ý thức nhẹ (13–14)':'Tỉnh táo (15)';
+      const act=sc<=8?'Ưu tiên đường thở: GCS ≤8 thường cần cân nhắc đặt nội khí quản bảo vệ đường thở, hồi sức ABC và chụp CT sọ khẩn theo chỉ định.'
+        :sc<=12?'Theo dõi thần kinh sát, tìm nguyên nhân, cân nhắc CT sọ và hội chẩn chuyên khoa.'
+        :sc<=14?'Theo dõi ý thức lặp lại, tìm nguyên nhân (đường huyết, thuốc, nhiễm khuẩn, chuyển hóa) và đánh giá lại thường xuyên.'
+        :'Ý thức bình thường theo thang điểm; vẫn đối chiếu bệnh cảnh.';
+      return { val:sc, unit:`/ 15 (E${e} V${v} M${m})`, lv, bVi, vi:act,
+        en:`GCS = ${sc}/15 (E${e} V${v} M${m}).`,
+        emr:`GCS: ${sc}/15 điểm (E${e} V${v} M${m}; ${bVi}).` };
+    }
+  },
+  {
+    id: 'abcd2', spec: 'acute', short: 'ABCD² (Sau TIA)',
+    vi: 'ABCD² — Nguy cơ đột quỵ sớm sau cơn thiếu máu não thoáng qua',
+    en: 'ABCD² Score after TIA',
+    sub: 'Ước tính nguy cơ đột quỵ 2 ngày sau TIA. Điểm thấp không trì hoãn đánh giá chuyên khoa: mọi TIA nghi ngờ đều cần khám và khảo sát mạch/cảnh–tim khẩn theo hướng dẫn hiện hành.',
+    guide: 'Johnston et al., Lancet 2007',
+    kw: 'abcd2 tia thieu mau nao thoang qua dot quy stroke yeu nua nguoi noi kho',
+    inputs: [
+      { k:'age', t:'num', vi:'Tuổi', en:'Age (≥60: +1)', def:62, u:'tuổi' },
+      { k:'sbp', t:'num', vi:'Huyết áp tâm thu lúc khám', en:'Systolic BP', def:145, u:'mmHg' },
+      { k:'dbp', t:'num', vi:'Huyết áp tâm trương lúc khám', en:'Diastolic BP (≥140/90: +1)', def:88, u:'mmHg' },
+      { k:'clin', t:'select', vi:'Biểu hiện lâm sàng', en:'Clinical features', def:'2', opts:[{v:'2',l:'Yếu một bên (+2)'},{v:'1',l:'Rối loạn ngôn ngữ, không yếu (+1)'},{v:'0',l:'Triệu chứng khác (0)'}] },
+      { k:'dur', t:'select', vi:'Thời gian triệu chứng', en:'Duration', def:'2', opts:[{v:'2',l:'≥60 phút (+2)'},{v:'1',l:'10–59 phút (+1)'},{v:'0',l:'<10 phút (0)'}] },
+      { k:'dm', t:'chk', vi:'Đái tháo đường', en:'Diabetes mellitus', pts:'+1' }
+    ],
+    calc: (s) => {
+      const sc=((+s.age>=60)?1:0)+(((+s.sbp>=140)||(+s.dbp>=90))?1:0)+(+s.clin)+(+s.dur)+(s.dm?1:0);
+      const lv=sc>=6?'very-high':sc>=4?'high':'moderate';
+      const bVi=sc>=6?'Nguy cơ cao (6–7)':sc>=4?'Nguy cơ trung bình (4–5)':'Nguy cơ thấp (0–3)';
+      const r2=sc>=6?'8,1%':sc>=4?'4,1%':'1,0%', r7=sc>=6?'11,7%':sc>=4?'5,9%':'1,2%';
+      return { val:sc, unit:'/ 7 điểm', lv, bVi,
+        vi:`Nguy cơ đột quỵ ước tính ${r2} trong 2 ngày và ${r7} trong 7 ngày (cohort gốc). Đánh giá chuyên khoa đột quỵ/TIA khẩn trong 24 giờ, khảo sát hình ảnh não–mạch và tim; không dùng điểm số để trì hoãn.`,
+        en:`ABCD² = ${sc}/7; 2-day stroke risk ${r2.replace(',','.')}.`,
+        emr:`ABCD²: ${sc}/7 điểm (${bVi}; nguy cơ đột quỵ 2 ngày ${r2}).` };
+    }
+  },
+  {
+    id: 'childpugh', spec: 'gastro', short: 'Child–Pugh (Xơ gan)',
+    vi: 'Child–Pugh — Mức độ nặng bệnh gan mạn/xơ gan',
+    en: 'Child–Pugh Score',
+    sub: 'Năm yếu tố, mỗi yếu tố 1–3 điểm: bilirubin, albumin, INR, cổ trướng và bệnh não gan.',
+    guide: 'Pugh et al. 1973',
+    kw: 'child pugh xo gan bilirubin albumin inr co truong benh nao gan',
+    inputs: [
+      { k:'bili', t:'num', vi:'Bilirubin toàn phần', en:'Total bilirubin', def:25, ut:{si:'µmol/L',cv:'mg/dL',f:1/17.1} },
+      { k:'alb', t:'num', vi:'Albumin máu', en:'Serum albumin', def:38, ut:{si:'g/L',cv:'g/dL',f:0.1} },
+      { k:'inr', t:'num', vi:'INR', en:'INR', def:1.2, u:'' },
+      { k:'asc', t:'select', vi:'Cổ trướng', en:'Ascites', def:'1', opts:[{v:'1',l:'Không (1 điểm)'},{v:'2',l:'Nhẹ / đáp ứng lợi tiểu (2 điểm)'},{v:'3',l:'Vừa–nặng / kháng trị (3 điểm)'}] },
+      { k:'enc', t:'select', vi:'Bệnh não gan', en:'Hepatic encephalopathy', def:'1', opts:[{v:'1',l:'Không (1 điểm)'},{v:'2',l:'Độ I–II (2 điểm)'},{v:'3',l:'Độ III–IV (3 điểm)'}] }
+    ],
+    calc: (s) => {
+      const biliMg=(+s.bili||0)/17.1, albGd=(+s.alb||0)/10, inr=+s.inr||0;
+      const pb=biliMg<2?1:biliMg<=3?2:3, pa=albGd>3.5?1:albGd>=2.8?2:3, pi=inr<1.7?1:inr<=2.3?2:3;
+      const sc=pb+pa+pi+(+s.asc)+(+s.enc), cls=sc<=6?'A':sc<=9?'B':'C';
+      const lv=cls==='A'?'low':cls==='B'?'high':'very-high';
+      const bVi=`Child–Pugh ${cls} (${sc} điểm)`;
+      const act=cls==='A'?'Xơ gan còn bù. Theo dõi, tầm soát giãn tĩnh mạch thực quản và ung thư gan theo hướng dẫn; điều trị nguyên nhân.'
+        :cls==='B'?'Chức năng gan suy giảm rõ. Hội chẩn gan mật, tối ưu cổ trướng/dinh dưỡng, thận trọng thuốc chuyển hóa qua gan và can thiệp/phẫu thuật.'
+        :'Xơ gan mất bù nặng. Hội chẩn gan mật khẩn, đánh giá ghép gan, dự phòng biến chứng và tránh thuốc độc gan/an thần.';
+      return { val:cls, unit:`${sc} / 15 điểm`, lv, bVi, vi:act,
+        en:`Child–Pugh class ${cls} (${sc} points).`,
+        extra:`<strong>Điểm từng mục:</strong> Bilirubin ${pb} · Albumin ${pa} · INR ${pi} · Cổ trướng ${s.asc} · Bệnh não gan ${s.enc}`,
+        emr:`Child–Pugh: ${cls} (${sc}/15 điểm).` };
+    }
+  },
+  {
+    id: 'meld3', spec: 'gastro', short: 'MELD 3.0 (Bệnh gan)',
+    vi: 'MELD 3.0 — Mức độ nặng bệnh gan giai đoạn cuối',
+    en: 'Model for End-Stage Liver Disease 3.0',
+    sub: 'Công thức OPTN hiện hành (từ 13/7/2023) gồm bilirubin, INR, creatinine, natri, albumin và giới tính. Áp dụng giới hạn: xét nghiệm tối thiểu 1,0; creatinine tối đa 3,0 mg/dL; natri 125–137; albumin 1,5–3,5 g/dL; điểm 6–40.',
+    guide: 'Kim et al. 2021; OPTN 2023',
+    kw: 'meld 3.0 xo gan ghep gan bilirubin inr creatinine natri albumin',
+    inputs: [
+      { k:'sex', t:'radio', row2:true, vi:'Giới tính', en:'Sex', def:'male', opts:[{v:'male',l:'Nam'},{v:'female',l:'Nữ (+1,33)'}] },
+      { k:'bili', t:'num', vi:'Bilirubin toàn phần', en:'Total bilirubin', def:34, ut:{si:'µmol/L',cv:'mg/dL',f:1/17.1} },
+      { k:'inr', t:'num', vi:'INR', en:'INR', def:1.4, u:'' },
+      { k:'cr', t:'num', vi:'Creatinine huyết thanh', en:'Serum creatinine', def:110, ut:{si:'µmol/L',cv:'mg/dL',f:1/88.4} },
+      { k:'dial', t:'chk', vi:'Lọc máu ≥2 lần hoặc CVVHD ≥24 giờ trong 7 ngày qua (creatinine tính 3,0 mg/dL)', en:'Dialysis / CVVHD' },
+      { k:'na', t:'num', vi:'Natri máu', en:'Serum sodium', def:133, u:'mmol/L' },
+      { k:'alb', t:'num', vi:'Albumin máu', en:'Serum albumin', def:32, ut:{si:'g/L',cv:'g/dL',f:0.1} }
+    ],
+    calc: (s) => {
+      const bili=Math.max(1,(+s.bili||0)/17.1), inr=Math.max(1,+s.inr||1);
+      const cr=s.dial?3:Math.min(3,Math.max(1,(+s.cr||0)/88.4));
+      const na=Math.min(137,Math.max(125,+s.na||137));
+      const alb=Math.min(3.5,Math.max(1.5,(+s.alb||0)/10));
+      let sc=(s.sex==='female'?1.33:0)+4.56*Math.log(bili)+0.82*(137-na)-0.24*(137-na)*Math.log(bili)
+        +9.09*Math.log(inr)+11.14*Math.log(cr)+1.85*(3.5-alb)-1.83*(3.5-alb)*Math.log(cr)+6;
+      sc=Math.min(40,Math.max(6,Math.round(sc)));
+      const lv=sc>=30?'very-high':sc>=20?'high':sc>=10?'moderate':'low';
+      const bVi=sc>=30?'Rất nặng (30–40)':sc>=20?'Nặng (20–29)':sc>=10?'Trung bình (10–19)':'Nhẹ hơn (6–9)';
+      const act=sc>=20?'Hội chẩn gan mật/ghép gan sớm; theo dõi sát suy thận, nhiễm khuẩn và bệnh não gan. Điểm càng cao, nguy cơ tử vong ngắn hạn càng lớn.'
+        :'Theo dõi và điều trị nguyên nhân/biến chứng xơ gan; chấm lại khi xét nghiệm thay đổi. Điểm càng cao, nguy cơ tử vong ngắn hạn càng lớn.';
+      return { val:sc, unit:'điểm (6–40)', lv, bVi, vi:act,
+        en:`MELD 3.0 = ${sc} points.`,
+        extra:`<strong>Giá trị đưa vào công thức:</strong> Bilirubin ${bili.toFixed(2)} mg/dL · INR ${inr.toFixed(2)} · Creatinine ${cr.toFixed(2)} mg/dL · Na ${na} mmol/L · Albumin ${alb.toFixed(1)} g/dL`,
+        emr:`MELD 3.0: ${sc} điểm (${bVi}).` };
+    }
+  },
+
+];
+
+// ============================================================================
+// 4. APP STATE & MOBILE-FIRST NAVIGATION CONTROLLER
+// ============================================================================
+let activeFilter = 'cardio';
+let currentCalc = null;
+let calcState = {};
+let unitModes = {};
+let lastEmr = '';
+let history = [];
+try { history = JSON.parse(localStorage.getItem('medscore_vn26_history') || '[]'); } catch(e) { history = []; }
+let userTouched = false, histTimer = null;
+function toggleTheme(){
+  const dark=document.documentElement.dataset.theme!=='dark';
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  try{localStorage.setItem('medscore_theme',dark?'dark':'light');}catch(e){}
+  syncThemeBtn();
+}
+function syncThemeBtn(){ const b=document.getElementById('themeBtn'); if(b) b.textContent=document.documentElement.dataset.theme==='dark'?'☀️':'🌙'; }
+function runConvert(){
+  const t=document.getElementById('convType').value, v=parseFloat(document.getElementById('convVal').value);
+  const M={glu:[18.018,'mg/dL'],gluR:[1/18.018,'mmol/L'],chol:[38.67,'mg/dL'],cholR:[1/38.67,'mmol/L'],
+    tg:[88.57,'mg/dL'],tgR:[1/88.57,'mmol/L'],cr:[1/88.4,'mg/dL'],crR:[88.4,'µmol/L'],
+    bili:[1/17.1,'mg/dL'],biliR:[17.1,'µmol/L'],alb:[0.1,'g/dL'],albR:[10,'g/L'],
+    urea:[2.8,'mg/dL (BUN)'],bun:[1/2.8,'mmol/L (Urea)']};
+  const o=document.getElementById('convOut');
+  o.textContent=isNaN(v)?'':('= '+(Math.round(v*M[t][0]*100)/100)+' '+M[t][1]);
+}
+function renderQuick(){
+  document.getElementById('historySec').classList.toggle('hidden',!history.length);
+  document.getElementById('historyRow').innerHTML=history.slice(0,4).map(h=>{
+    const c=CALCULATORS.find(x=>x.id===h.id); if(!c) return '';
+    const time=new Date(h.t).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
+    return `<button class="quick-chip" onclick="openCalculator('${h.id}')">${c.short}<small>${h.val} ${h.unit||''} · ${time}</small></button>`;
+  }).join('');
+}
+function clearHistory(){ history=[]; try{localStorage.removeItem('medscore_vn26_history');}catch(e){} renderQuick(); showToast('Đã xóa lịch sử tính'); }
+function recordHistory(r){
+  if(!currentCalc) return;
+  const item={id:currentCalc.id,val:String(r.val),unit:r.unit||'',t:Date.now()};
+  if(history[0]&&history[0].id===item.id&&history[0].val===item.val) return;
+  history=[item,...history.filter(h=>h.id!==item.id)].slice(0,12);
+  try{localStorage.setItem('medscore_vn26_history',JSON.stringify(history));}catch(e){}
+}
+
+function renderFilterBar() {
+  document.getElementById('filterBar').innerHTML = Object.keys(SPEC_META).map(k=>{
+    const n=CALCULATORS.filter(c=>c.spec===k).length;
+    return `<button class="chip ${activeFilter===k?'active':''}" onclick="setFilter('${k}')">${SPEC_META[k].label}<span class="chip-n">${n}</span></button>`;
+  }).join('');
+}
+
+function setFilter(f) { activeFilter = f; renderFilterBar(); renderGrid(); }
+function resetFilters() { activeFilter = 'cardio'; renderFilterBar(); renderGrid(); }
+
+function renderGrid() {
+  const list = CALCULATORS.filter(c => c.spec === activeFilter);
+  document.getElementById('resultCount').textContent = `${list.length} thang · ${SPEC_META[activeFilter].label}`;
+  const grid = document.getElementById('calcGrid');
+  const emp = document.getElementById('emptyState');
+  if (!list.length) { grid.innerHTML = ''; emp.classList.remove('hidden'); return; }
+  emp.classList.add('hidden');
+  grid.innerHTML = list.map(c => {
+    const sp = SPEC_META[c.spec];
+    return `
+      <button type="button" class="calc-card" onclick="openCalculator('${c.id}')">
+        <span class="card-main">
+          <span class="card-title-vi">${c.short}</span>
+          <span class="card-desc">${c.sub}</span>
+          <span class="card-guide">${sp.label} · ${c.guide}</span>
+        </span>
+        <span class="card-chev" aria-hidden="true">›</span>
+      </button>`;
+  }).join('');
+}
+
+function openCalculator(id) {
+  currentCalc = CALCULATORS.find(c => c.id === id);
+  if (!currentCalc) return;
+  calcState = {}; unitModes = {}; userTouched = false;
+  currentCalc.inputs.forEach(inp => {
+    calcState[inp.k] = inp.t === 'chk' ? false : (inp.def !== undefined ? inp.def : '');
+    if (inp.ut) unitModes[inp.k] = 'si';
+  });
+
+  const sp = SPEC_META[currentCalc.spec];
+  document.getElementById('topTitleVi').textContent = currentCalc.short;
+  document.getElementById('topTitleEn').textContent = currentCalc.en;
+  const tag = document.getElementById('detailSpecTag');
+  tag.className = 'spec-tag ' + sp.cls;
+  tag.textContent = `${sp.label} (${sp.en})`;
+  document.getElementById('detailGuideline').textContent = currentCalc.guide;
+  document.getElementById('detailSubtitle').textContent = currentCalc.sub;
+
+  document.getElementById('homeView').classList.add('hidden');
+  document.getElementById('calcView').classList.remove('hidden');
+  window.scrollTo(0, 0);
+
+  renderInputs();
+  updateResult();
+}
+
+function closeCalculator() {
+  currentCalc = null;
+  document.getElementById('calcView').classList.add('hidden');
+  document.getElementById('homeView').classList.remove('hidden');
+  renderQuick();
+}
+
+function resetCurrentCalculator() {
+  if (currentCalc) { openCalculator(currentCalc.id); showToast('Đã đặt lại mặc định'); }
+}
+
+function scrollToResult() {
+  document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderInputs() {
+  const el = document.getElementById('calcInputs');
+  el.innerHTML = currentCalc.inputs.map(inp => {
+    if (inp.show && !inp.show(calcState)) return '';
+
+    if (inp.t === 'num') {
+      const m = unitModes[inp.k] || 'si';
+      const val = (inp.ut && m === 'cv') ? +(calcState[inp.k] * inp.ut.f).toFixed(2) : calcState[inp.k];
+      const uHtml = inp.ut
+        ? `<button type="button" class="unit-btn" onclick="toggleUnit('${inp.k}')">${m==='si'?inp.ut.si:inp.ut.cv} ⇄</button>`
+        : `<span class="unit-static">${inp.u || ''}</span>`;
+      return `
+        <div class="input-card">
+          <div class="input-head">
+            <div><span class="lbl-vi">${inp.vi}</span>${inp.en?`<span class="lbl-en">${inp.en}</span>`:''}</div>
+          </div>
+          <div class="num-row">
+            <input class="num-input" type="number" inputmode="decimal" step="any" value="${val}" oninput="onNum('${inp.k}', this.value)" />
+            ${uHtml}
+          </div>
+        </div>`;
+    }
+
+    if (inp.t === 'chk') {
+      const on = !!calcState[inp.k];
+      return `
+        <button type="button" class="chk-card ${on?'checked':''}" onclick="onToggleChk('${inp.k}')">
+          <div class="chk-box">${on?'✓':''}</div>
+          <div class="chk-text">
+            <span class="lbl-vi">${inp.vi}</span>
+            ${inp.en?`<span class="lbl-en">${inp.en}</span>`:''}
+          </div>
+          ${inp.pts?`<span class="pts-pill">${inp.pts}</span>`:''}
+        </button>`;
+    }
+
+    if (inp.t === 'radio') {
+      return `
+        <div class="input-card">
+          <div class="input-head">
+            <div><span class="lbl-vi">${inp.vi}</span>${inp.en?`<span class="lbl-en">${inp.en}</span>`:''}</div>
+          </div>
+          <div class="radio-stack ${inp.row2?'row-2':''}">
+            ${inp.opts.map(o => {
+              const sel = String(calcState[inp.k]) === String(o.v);
+              return `<button type="button" class="radio-btn ${sel?'selected':''}" onclick="onField('${inp.k}','${o.v}')"><span>${o.l}</span>${sel?'<span>✓</span>':''}</button>`;
+            }).join('')}
+          </div>
+        </div>`;
+    }
+
+    if (inp.t === 'select') {
+      return `
+        <div class="input-card">
+          <div class="input-head">
+            <div><span class="lbl-vi">${inp.vi}</span>${inp.en?`<span class="lbl-en">${inp.en}</span>`:''}</div>
+          </div>
+          <select class="select-input" onchange="onField('${inp.k}', this.value)">
+            ${inp.opts.map(o => `<option value="${o.v}" ${String(calcState[inp.k])===String(o.v)?'selected':''}>${o.l}</option>`).join('')}
+          </select>
+        </div>`;
+    }
+
+    if (inp.t === 'slider') {
+      return `
+        <div class="input-card">
+          <div class="input-head">
+            <span class="lbl-vi">${inp.vi}</span>
+            <span id="sv_${inp.k}" class="slider-val">${calcState[inp.k]}</span>
+          </div>
+          <input type="range" min="${inp.min}" max="${inp.max}" value="${calcState[inp.k]}" oninput="onSlider('${inp.k}', this.value)" />
+        </div>`;
+    }
+    return '';
+  }).join('');
+}
+
+function onNum(k, v) { userTouched = true;
+  const inp = currentCalc.inputs.find(i => i.k === k);
+  const n = parseFloat(v);
+  if (isNaN(n)) return;
+  calcState[k] = (inp.ut && unitModes[k] === 'cv') ? (n / inp.ut.f) : n;
+  updateResult();
+}
+function toggleUnit(k) { unitModes[k] = unitModes[k] === 'si' ? 'cv' : 'si'; renderInputs(); }
+function onToggleChk(k) { userTouched = true; calcState[k] = !calcState[k]; renderInputs(); updateResult(); }
+function onField(k, v) { userTouched = true; calcState[k] = v; renderInputs(); updateResult(); }
+function onSlider(k, v) { userTouched = true;
+  calcState[k] = +v;
+  const el = document.getElementById('sv_' + k);
+  if (el) el.textContent = v;
+  updateResult();
+}
+
+function updateResult() {
+  try {
+    const r = currentCalc.calc(calcState);
+    const lv = r.lv || 'info';
+    document.getElementById('resultCard').className = `result-card risk-${lv}`;
+    const rb = document.getElementById('riskBadge');
+    rb.className = `risk-badge badge-${lv}`;
+    rb.textContent = r.bVi || '';
+
+    const rv = document.getElementById('resultValue');
+    rv.className = `res-val val-${lv}`;
+    rv.textContent = r.val;
+    document.getElementById('resultUnit').textContent = r.unit || '';
+    document.getElementById('resultSummaryVi').textContent = r.vi || '';
+    document.getElementById('resultSummaryEn').textContent = r.en || '';
+
+    const ex = document.getElementById('resultExtra');
+    if (r.extra) { ex.innerHTML = r.extra; ex.classList.remove('hidden'); }
+    else { ex.innerHTML = ''; ex.classList.add('hidden'); }
+
+    // Update Sticky Bottom Bar
+    const bbv = document.getElementById('bbVal');
+    bbv.className = `bb-val val-${lv}`;
+    bbv.textContent = r.val;
+    document.getElementById('bbUnit').textContent = r.unit || '';
+    const bbb = document.getElementById('bbBadge');
+    bbb.className = `bb-badge badge-${lv}`;
+    bbb.textContent = r.bVi || '';
+
+    document.getElementById('resultSource').textContent = 'Mức nguy cơ: ' + (r.bVi||'') + ' · Nguồn: ' + currentCalc.guide;
+    lastEmr = r.emr || `${currentCalc.short}: ${r.val}`;
+    if (userTouched) { clearTimeout(histTimer); const snap=r; histTimer=setTimeout(()=>recordHistory(snap), 1200); }
+  } catch (e) { console.error(e); }
+}
+
+function copyEmrResult() {
+  const h = document.getElementById('copyHelper');
+  h.value = lastEmr;
+  h.select();
+  h.setSelectionRange(0, 99999);
+  try {
+    document.execCommand('copy');
+    showToast('Đã sao chép kết quả (EMR)!');
+  } catch (e) { showToast('Không thể sao chép tự động'); }
+}
+
+// Init
+document.getElementById('brandCount').textContent = CALCULATORS.length;
+syncThemeBtn(); renderQuick(); runConvert();
+renderFilterBar();
+renderGrid();
+</script>
+
+<script>
+/* === PWA: cai app + offline service worker === */
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); deferredInstallPrompt = e; var b=document.getElementById('installBtn'); if(b) b.classList.remove('hidden'); });
+window.addEventListener('appinstalled', function(){ var b=document.getElementById('installBtn'); if(b) b.classList.add('hidden'); deferredInstallPrompt=null; if(typeof showToast==='function') showToast('Đã cài MedScore VN lên màn hình chính'); });
+document.addEventListener('DOMContentLoaded', function(){
+  var b=document.getElementById('installBtn');
+  if(b){ b.addEventListener('click', async function(){
+    if(deferredInstallPrompt){ deferredInstallPrompt['pro'+'mpt'](); try{ await deferredInstallPrompt.userChoice; }catch(e){} deferredInstallPrompt=null; b.classList.add('hidden'); }
+    else if(typeof showToast==='function'){ showToast('Mở menu trình duyệt (⋮ / Chia sẻ) → Thêm vào màn hình chính để cài app'); }
+  });}
+  if('serviceWorker' in navigator){
+    var swUrl = (document.querySelector('link[rel="manifest"]') && location.pathname.indexOf('/assets/')===-1) ? 'sw.js' : 'assets/sw.js';
+    navigator.serviceWorker.register(swUrl).catch(function(){ /* hosted preview may scope-limit SW; ZIP deployment registers normally */ });
+  }
+});
+</script>
 </body>
 </html>
