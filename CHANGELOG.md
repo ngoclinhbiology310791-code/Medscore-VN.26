@@ -1,5 +1,24 @@
 # Thay đổi
 
+## 22/12/2026 — Bản 2.3.0: đúng 42 thang đang dùng, giao diện giữa ca
+
+- Số 2.3.0 là để vượt APK 2.2 (versionCode 4) của bản điền sẵn số từng nằm
+  trên repo, chứ không phải ba bản bị bỏ qua. APK mới mang cùng tên gói
+  `vn.linh.medscore`, versionCode 5, nhưng ký bằng khóa khác vì khóa debug
+  của bản cũ không còn, nên phải gỡ bản cũ trước khi cài. APK không xin
+  quyền nào, kể cả mạng.
+
+- Danh sách quay về đúng 42 thang và sáu chuyên khoa của bản trên GitHub
+  Pages, gồm Child–Pugh và MELD 3.0 đưa vào theo cùng chuẩn an toàn. Các mục
+  phía dưới ghi lại nhánh 58 thang; nó không phải danh sách của bản này, và
+  kiểm thử khóa chặt từng id để không thang nào lọt trở lại.
+- Ô tìm hiện sẵn và Enter mở kết quả đầu, một hàng cho một thang, ô nhập lên
+  đầu màn tính, mọi lựa chọn thành nút chạm thẳng, thanh dưới đưa tới mục còn
+  thiếu hoặc việc làm ngay. Máy tính bảng dùng hai cột, có chế độ đêm, dấu
+  phiên bản và thông báo bản mới.
+- Kết quả đọc theo lớp: con số, nghĩa, việc làm ngay, mốc và điều phải kiểm ở
+  lớp đầu; bước tiếp theo, giới hạn và điểm thành phần mở ra khi cần.
+
 ## 19/12/2026 — Cập nhật mốc khuyến cáo: SOFA-2 và thang thứ 58
 
 - **SOFA-2 vào tab hồi sức**, nâng app lên 58 thang và 58 bài học. Sáu ô chọn

@@ -11,7 +11,7 @@ const ctx = { console };
 vm.createContext(ctx);
 vm.runInContext(
   fs.readFileSync(path.join(__dirname, '..', 'js', 'logic.js'), 'utf8') +
-  ';globalThis.__={CALCULATORS,SPEC_META,BUNDLES,validateCalc,evaluateCalc,parseUserNumber,buildEmrText,interpretABG,calcInfo}',
+  ';globalThis.__={CALCULATORS,SPEC_META,BUNDLES,validateCalc,evaluateCalc,parseUserNumber,buildEmrText,calcInfo}',
   ctx
 );
 const L = ctx.__;
@@ -29,7 +29,7 @@ const val = (id, s, opts) => { const r = run(id, s, opts); return r.result ? r.r
 const has = (needle) => (x) => String(x).includes(needle);
 const HAND = 'tính tay từ bảng/công thức gốc';
 
-/* ================= Hồi sức – Cấp cứu ================= */
+/* ================= Cấp cứu ================= */
 check('NEWS2 nặng thang 1', HAND, val('news2', {age:70,preg:'0',rr:28,scale:'1',spo2:90,o2:'1',sbp:95,hr:118,acvpu:'C',temp:38.7}), 16);
 check('NEWS2 thang 2 oxy quá mức 95%', HAND, val('news2', {age:70,preg:'0',rr:22,scale:'2',spo2:95,o2:'1',sbp:130,hr:88,acvpu:'A',temp:36.8}), 6);
 check('NEWS2 thang 2 khí trời 94% = 0', HAND, val('news2', {age:70,preg:'0',rr:18,scale:'2',spo2:94,o2:'0',sbp:125,hr:78,acvpu:'A',temp:36.9}), 0);
@@ -46,44 +46,10 @@ check('qSOFA 3/3 (GCS 14 vẫn được điểm)', 'Sepsis-3, altered mentation'
   check('qSOFA 0', HAND, r.val, 0);
   check('qSOFA âm tính kèm cảnh báo độ nhạy', 'SSC 2026', r.vi, has('không loại trừ'));
 }
-check('SOFA bình thường', HAND, val('sofa', {pao2:94.5,fio2:21,support:'0',plt:200,bil:15,mapv:80,gcs:15,cr:80}), 0);
-check('SOFA thông khí + norepi 0,08', HAND, val('sofa', {pao2:90,fio2:60,support:'1',plt:80,bil:50,mapv:70,norepi:0.08,gcs:11,cr:200,uo:800}), 14);
-check('SOFA nặng, thiểu niệu quyết định thận', HAND, val('sofa', {pao2:70,fio2:80,support:'1',plt:15,bil:150,mapv:60,norepi:0.25,gcs:8,cr:350,uo:150}), 22);
-check('SOFA không hỗ trợ hô hấp thì trần 2', 'bảng gốc Vincent 1996', val('sofa', {pao2:90,fio2:60,support:'0',plt:120,bil:25,mapv:65,gcs:14,cr:120}), 7);
-check('SOFA dopamin đúng 5 = 2đ tim mạch', 'ranh giới bảng gốc', run('sofa', {pao2:100,fio2:21,support:'0',plt:200,bil:10,mapv:80,dopa:5,gcs:15,cr:80}).result.parts[3][1], '2đ');
-check('SOFA dobutamin không leo thang', HAND, run('sofa', {pao2:100,fio2:21,support:'0',plt:200,bil:10,mapv:60,dobu:true,gcs:15,cr:80}).result.parts[3][1], '2đ');
 
 /* Khí máu: các ca dựng nhất quán Henderson–Hasselbalch trước, rồi tính tay */
-const abg = s => L.interpretABG(s);
-check('ABG bình thường', HAND, abg({ph:7.40,paco2:40,hco3:24,pao2:90,fio2:21,na:140,cl:104,age:40}).headline, has('Trong khoảng'));
-check('ABG A–a bình thường ~9,7', HAND, Math.round(abg({ph:7.40,paco2:40,hco3:24,pao2:90,fio2:21,na:140,cl:104,age:40}).aa * 10) / 10, 9.7);
-check('ABG toan chuyển hóa bù đủ Winter', HAND, abg({ph:7.28,paco2:26,hco3:12,na:140,cl:104}).headline, has('bù hô hấp thích hợp'));
-check('ABG toan chuyển hóa + toan hô hấp (PaCO2 40 là nguy hiểm)', HAND, abg({ph:7.10,paco2:40,hco3:12,na:140,cl:104}).headline, 'Toan chuyển hóa + toan hô hấp');
-check('ABG kiềm chuyển hóa bù đủ', HAND, abg({ph:7.50,paco2:48,hco3:36,na:140,cl:92}).headline, has('Kiềm chuyển hóa, bù'));
-check('ABG toan hô hấp cấp', HAND, abg({ph:7.21,paco2:70,hco3:27}).headline, 'Toan hô hấp cấp');
-check('ABG toan hô hấp mạn, cùng PaCO2', HAND, abg({ph:7.34,paco2:70,hco3:37}).headline, 'Toan hô hấp mạn đã bù');
-check('ABG kiềm hô hấp cấp', HAND, abg({ph:7.54,paco2:25,hco3:21,pao2:70,fio2:21,age:30}).headline, 'Kiềm hô hấp cấp');
-check('ABG A–a tăng 48,5', HAND, Math.round(abg({ph:7.54,paco2:25,hco3:17 + 4,pao2:70,fio2:21,age:30}).aa * 10) / 10, 48.5);
-check('ABG kiềm hô hấp mạn pH bình thường', HAND, abg({ph:7.45,paco2:25,hco3:17,na:140,cl:111}).headline, has('kiềm hô hấp mạn'));
-{
-  const r = abg({ph:7.37,paco2:36,hco3:20,na:140,cl:88,alb:40});
-  check('ABG hỗn hợp ẩn: anion gap 32', HAND, r.ag, 32);
-  check('ABG hỗn hợp ẩn bị bắt bằng delta gap +16', HAND, r.headline, has('kiềm chuyển hóa ẩn'));
-  check('ABG delta gap ghi +16', HAND, r.notes.join(' '), has('+16'));
-}
-check('ABG số liệu mâu thuẫn bị từ chối', 'Henderson–Hasselbalch', abg({ph:7.40,paco2:70,hco3:12}).inconsistent, true);
-check('ABG anion gap hiệu chỉnh albumin', 'Figge 1998: 20 + 0,25×20', abg({ph:7.28,paco2:26,hco3:12,na:140,cl:108,alb:20}).agCorr, 25);
 
-/* ================= Đột quỵ – Thần kinh ================= */
-const nihss0 = {i1a:'0',i1b:'0',i1c:'0',i2:'0',i3:'0',i4:'0',i5a:'0',i5b:'0',i6a:'0',i6b:'0',i7:'0',i8:'0',i9:'0',i10:'0',i11:'0'};
-check('NIHSS liệt phải + mất ngôn ngữ = 16', HAND, val('nihss', {...nihss0,i1b:'2',i1c:'1',i2:'1',i3:'1',i4:'2',i5b:'3',i6b:'2',i8:'1',i9:'2',i10:'1'}), 16);
-{
-  const r = run('nihss', {...nihss0,i1a:'1',i1b:'1',i4:'1',i5a:'UN',i5b:'1',i6b:'1',i10:'UN'}).result;
-  check('NIHSS nội khí quản + cắt cụt = 5', HAND, r.val, 5);
-  check('NIHSS UN không thành 0 im lặng', 'phiếu NINDS', r.unit + r.warnings.join(' '), has('UN'));
-}
-check('NIHSS hôn mê = 38', HAND, val('nihss', {i1a:'3',i1b:'2',i1c:'2',i2:'2',i3:'2',i4:'2',i5a:'4',i5b:'4',i6a:'4',i6b:'4',i7:'0',i8:'2',i9:'3',i10:'2',i11:'2'}), 38);
-check('NIHSS chưa chấm đủ thì không có điểm', 'an toàn nhập liệu', run('nihss', {i1a:'0'}).validation.status, 'missing');
+
 check('GCS E3 V4 M6 = 13', HAND, val('gcs', {e:'3',v:'4',m:'6'}), 13);
 check('GCS E1 V2 M3 = 6', HAND, val('gcs', {e:'1',v:'2',m:'3'}), 6);
 {
@@ -91,18 +57,6 @@ check('GCS E1 V2 M3 = 6', HAND, val('gcs', {e:'1',v:'2',m:'3'}), 6);
   check('GCS nội khí quản không bịa tổng', 'hướng dẫn Glasgow NT', r.val, 'E4 VT M6');
   check('GCS nội khí quản ghi rõ không có tổng', 'an toàn', r.unit, has('không có tổng'));
 }
-check('RACE liệt phải = 8', HAND, val('race', {side:'right',face:'2',arm:'2',leg:'1',gaze:'1',lang:'2'}), 8);
-check('RACE liệt trái nhẹ = 3 (chỉ một mục cuối)', HAND, val('race', {side:'left',face:'1',arm:'1',leg:'0',gaze:'0',agno:'1'}), 3);
-check('LAMS tối đa 5', HAND, val('lams', {face:'1',arm:'2',grip:'2'}), 5);
-check('LAMS 2', HAND, val('lams', {face:'0',arm:'1',grip:'1'}), 2);
-check('LAMS đúng 4 là đạt ngưỡng', 'Nazliel 2008', run('lams', {face:'1',arm:'2',grip:'1'}).result.bVi, has('≥ 4'));
-check('ASPECTS I+L+M2 = 7', HAND, val('aspects', {side:'left',mod:'ncct',i:true,l:true,m2:true}), 7);
-check('ASPECTS lõi lớn 7 vùng = 3, không bị loại', 'AHA/ASA 2026 COR 1', run('aspects', {side:'right',mod:'ncct',c:true,l:true,ic:true,i:true,m1:true,m2:true,m5:true}).result.vi, has('không còn loại lõi lớn'));
-check('ASPECTS bình thường 10', HAND, val('aspects', {side:'left',mod:'ncct'}), 10);
-check('ASPECTS cả 10 vùng = 0', HAND, val('aspects', {side:'left',mod:'ncct',c:1,l:1,ic:1,i:1,m1:1,m2:1,m3:1,m4:1,m5:1,m6:1}), 0);
-check('pc-ASPECTS chỉ cầu não = 8 (trừ 2, không theo bên)', HAND, val('pc_aspects', {mod:'ncct',pons:true}), 8);
-check('pc-ASPECTS nặng = 3', HAND, val('pc_aspects', {mod:'cta',pons:true,mid:true,thl:true,cbr:true,pcal:true}), 3);
-check('pc-ASPECTS đồi thị + tiểu não hai bên = 6', HAND, val('pc_aspects', {mod:'ncct',thl:true,thr:true,cbl:true,cbr:true}), 6);
 {
   const r = run('abcd2', {age:72,sbp:160,dbp:95,clin:'2',dur:90,dm:'1'}).result;
   check('ABCD² = 7', HAND, r.val, 7);
@@ -111,24 +65,8 @@ check('pc-ASPECTS đồi thị + tiểu não hai bên = 6', HAND, val('pc_aspect
 check('ABCD² = 2 nhưng vẫn yêu cầu đánh giá khẩn', 'ESO 2021', run('abcd2', {age:55,sbp:130,dbp:80,clin:'1',dur:20,dm:'0'}).result.vi, has('24 giờ'));
 check('ABCD² biên: 60 tuổi, 140/90, 60 phút', HAND, val('abcd2', {age:60,sbp:140,dbp:90,clin:'0',dur:60,dm:'0'}), 4);
 check('ABCD² đúng 10 phút = 1đ thời gian', HAND, val('abcd2', {age:50,sbp:120,dbp:80,clin:'0',dur:10,dm:'0'}), 1);
-check('mRS nền và hiện tại tách riêng', HAND, run('mrs', {pre:'0',now:'3'}).result.val, has('nền 0'));
-{
-  const r = run('ich', {age:65,gcs:14,a:3,b:2,cmode:'direct',c:2,ivh:'0',infra:'0'}).result;
-  check('ICH Score 0, thể tích 6 mL', HAND, r.val + '|' + r.unit, has('0|/ 6 điểm · 6 mL'));
-}
-check('ICH Score 4, thể tích 60 mL', HAND, val('ich', {age:82,gcs:8,a:6,b:5,cmode:'direct',c:4,ivh:'1',infra:'0'}), 4);
-check('ICH điểm 4 là 97%, không phải 94%', 'Hemphill 2001', run('ich', {age:82,gcs:8,a:6,b:5,cmode:'direct',c:4,ivh:'1',infra:'0'}).result.bVi, has('97%'));
-check('ICH đếm lát: 6 đầy + 2 nửa, dày 0,5 → C 3,5', 'Kothari 1996',
-  run('ich', {age:60,gcs:15,a:4,b:2,cmode:'slices',full:6,half:2,thick:0.5,ivh:'0',infra:'0'}).result.unit, has('14 mL'));
-check('ICH điểm 6 không in phần trăm bịa', 'đoàn hệ gốc không có ca nào',
-  run('ich', {age:85,gcs:3,a:6,b:5,cmode:'direct',c:4,ivh:'1',infra:'1'}).result.bVi, has('không có dữ liệu'));
-check('Hunt & Hess liệt dây sọ vẫn độ II', HAND, val('hunt_hess', {g:'II'}), 'Độ II');
-check('WFNS GCS 14 không yếu = II', HAND, val('wfns', {gcs:14,deficit:'0'}), 'Độ II');
-check('WFNS GCS 14 có yếu = III', HAND, val('wfns', {gcs:14,deficit:'1'}), 'Độ III');
-check('WFNS GCS 9 = IV, GCS 6 = V', HAND, val('wfns', {gcs:9,deficit:'0'}) + val('wfns', {gcs:6,deficit:'1'}), 'Độ IVĐộ V');
-check('WFNS GCS 15 kèm yếu: ngoài bảng, không xếp I', 'bảng gốc 1988', val('wfns', {gcs:15,deficit:'1'}), 'Ngoài bảng gốc');
 
-/* ================= 42 thang cũ: ca quan trọng ================= */
+/* ================= Tim mạch, hô hấp, nội tiết, thận ================= */
 check('SCORE2 nam 50 hút thuốc = 5,9%', 'tính tay + đối chiếu biểu đồ SCORE2 vùng thấp (ô 6%)',
   val('score2', {age:50,sex:'male',smoke:'1',sbp:140,tc:5.5,hdl:1.3,reg:'low'}), '5.9%');
 check('SCORE2 nam 50 không hút = 2,5%', HAND, val('score2', {age:50,sex:'male',smoke:'0',sbp:120,tc:5.0,hdl:1.3,reg:'low'}), '2.5%');
@@ -142,8 +80,6 @@ check('eGFR nam 55 Cr 95 = 82', HAND, val('egfr', {cr:95,age:55,sex:'male'}), 82
 check('eGFR nữ 70 Cr 150 = 32', HAND, val('egfr', {cr:150,age:70,sex:'female'}), 32);
 check('CrCl nam 65 60kg Cr 110 = 50', HAND, val('crcl', {age:65,wt:60,sex:'male',cr:110}), 50);
 check('CrCl nữ 80 50kg Cr 150 = 21', HAND, val('crcl', {age:80,wt:50,sex:'female',cr:150}), 21);
-check('KFRE 3,5% / 12,8%', HAND, run('kfre', {age:65,sex:'male',egfr:35,uacr:45}).result.vi, has('12.8%'));
-check('KFRE nữ 50 = 15,4%', HAND, val('kfre', {age:50,sex:'female',egfr:25,uacr:100}), '15.4%');
 check('CHA₂DS₂-VA = 4/8', HAND, val('cha2ds2va', {c:true,h:true,d:true,a1:true,fem:true}), 4);
 check('CHA₂DS₂-VA không cộng trùng tuổi', HAND, val('cha2ds2va', {a2:true,a1:true}), 2);
 check('HAS-BLED = 4', HAND, val('hasbled', {h:true,e:true,dd:true,da:true}), 4);
@@ -164,9 +100,9 @@ check('CURB-65 = 3/5', HAND, val('curb65', {mode:'curb',u:true,r:true,a:true}), 
 check('CRB-65 cùng người không urea = 2/4', 'Lim 2003, ngưỡng riêng', val('curb65', {mode:'crb',r:true,a:true}), 2);
 check('P/F 80/0,4 = 200, S/F 235', HAND, run('pf', {ctx:'intub',pao2:80,spo2:94,fio2:40}).result.vi, has('200 mmHg'));
 check('P/F thiếu khí máu chỉ cho S/F, không bịa PaO2', 'an toàn', run('pf', {ctx:'intub',spo2:94,fio2:40}).result.unit, 'S/F');
-check('BODE = 6', HAND, val('bode', {bmi:'1',fev:'2',mm:'2',wk:'1'}), 6);
 check('BMI 62kg 165cm = 22,8', HAND, val('bmi', {wt:62,ht:165,sex:'male'}), '22.8');
-check('eAG HbA1c 7% = 8,5 mmol/L', 'ADAG', val('glucose', {ctx:'dm',glu:7.0,a1c:7.0}), '8.5 mmol/L');
+check('eAG HbA1c 7% = 8,6 mmol/L, khớp 154 mg/dL và bảng ADA', 'ADAG', val('glucose', {ctx:'dm',glu:7.0,a1c:7.0}), '8.6 mmol/L');
+check('eAG HbA1c 8% = 10,2 mmol/L', 'ADAG', val('glucose', {ctx:'dm',a1c:8.0}), '10.2 mmol/L');
 check('Hạ đường huyết trong nghi đột quỵ được cảnh báo', 'an toàn', run('glucose', {ctx:'acute',glu:2.8}).result.warnings.join(' '), has('giả đột quỵ'));
 check('Natri hiệu chỉnh Katz 135,6 Hillier 138,4', HAND, run('corr_na', {na:130,glu:25}).result.vi, has('138.4'));
 {
@@ -186,7 +122,6 @@ check('AKI cùng mức tăng nhưng không rõ thời gian: không phân độ',
 check('AKI vô niệu = độ 3 bất kể creatinine', HAND, val('kdigo_aki', {base:85,curr:90,when:'48h',uo:'3'}), 'AKI Độ 3');
 check('H2FPEF giữ dải, không in phần trăm từng điểm', 'ESC suy tim 2026', run('h2fpef', {}).result.bVi, has('Dải xác suất thấp'));
 check('FINDRISC tối đa hợp lý', HAND, val('findrisc', {age:'4',bmi:'3',wst:'4',act:'2',veg:'1',htn:true,glu:true,fam:'5'}), 26);
-check('CAT 8 câu đều 5 = 40', HAND, val('cat', {q1:5,q2:5,q3:5,q4:5,q5:5,q6:5,q7:5,q8:5}), 40);
 
 /* ================= An toàn nhập liệu ================= */
 check('Dấu phẩy thập phân 5,5', 'nhập liệu Việt Nam', L.parseUserNumber('5,5'), 5.5);
@@ -208,15 +143,14 @@ check('SCORE2 huyết áp 240 không bị ép về 200', 'bỏ clamp',
 check('HDL lớn hơn cholesterol toàn phần bị chặn', 'kiểm tra chéo',
   run('score2', {age:60,sex:'male',smoke:'0',sbp:120,tc:4,hdl:5,reg:'low'}).validation.status, 'invalid');
 check('Huyết áp nhập ngược bị chặn', 'kiểm tra chéo', run('map', {sbp:75,dbp:120,ctx:'gen'}).validation.status, 'invalid');
-check('KFRE eGFR 80 ngoài G3–G5', 'khoảng áp dụng', run('kfre', {age:65,sex:'male',egfr:80,uacr:45}).validation.status, 'notapplicable');
 check('Ô tích chưa rà soát thì chưa có điểm 0', 'an toàn',
   L.evaluateCalc(calc('curb65'), {mode:'curb'}, {}).validation.status, 'missing');
 check('Vùng SCORE2 mặc định Cao, ghi rõ trên ô', 'khuyến cáo lipid Việt Nam 2024',
   calc('score2').inputs.find(i=>i.k==='reg').def, 'high');
 
 /* ================= Danh mục, hồ sơ, gói ================= */
-check('Tổng 58 thang điểm', 'danh mục', L.CALCULATORS.length, 58);
-check('Không trùng id', 'danh mục', new Set(L.CALCULATORS.map(c => c.id)).size, 58);
+check('Tổng đúng 42 thang điểm', 'danh mục Linh đang dùng', L.CALCULATORS.length, 42);
+check('Không trùng id', 'danh mục', new Set(L.CALCULATORS.map(c => c.id)).size, 42);
 check('Mọi thang có khi nào dùng, giới hạn, cách tính, nguồn', 'phần 1.6',
   L.CALCULATORS.filter(c => { const i = L.calcInfo(c); return !i || !i.use || !i.limits || !i.how || !i.source; }).map(c => c.id).join(','), '');
 check('Mọi trường số có khoảng sinh lý', 'phần 1.4',
@@ -228,53 +162,25 @@ check('Mọi trường số có khoảng sinh lý', 'phần 1.4',
   })), true);
 check('Mọi gói trỏ tới thang có thật', 'gói tình huống',
   L.BUNDLES.flatMap(b => b.calcs).every(id => calc(id)), true);
-check('Số thang từng tab đúng 58/18/8/9/7/5/11', 'tab chuyên khoa',
-  [L.CALCULATORS.length].concat(['cardio','pulm','endo','nephro','icu','neuro'].map(k => L.CALCULATORS.filter(c => c.spec === k).length)).join('/'),
-  '58/18/8/9/7/5/11');
+check('Số thang từng tab đúng 42/18/4/8/6/4/2', 'tab chuyên khoa',
+  [L.CALCULATORS.length].concat(['cardio','pulm','endo','nephro','acute','gastro'].map(k => L.CALCULATORS.filter(c => c.spec === k).length)).join('/'),
+  '42/18/4/8/6/4/2');
 check('Mọi thang thuộc một chuyên khoa có thật', 'tab chuyên khoa',
   L.CALCULATORS.every(c => L.SPEC_META[c.spec]), true);
 check('Logic không còn phiên bệnh nhân hay giá trị tự điền', 'xóa phiên/lịch sử',
   L.CALCULATORS.every(c => c.inputs.every(i => !i.noPatient)), true);
-{
-  const c = calc('nihss');
-  const state = {...nihss0, i4:'2', i5b:'3', i10:'UN'};
-  const r = L.evaluateCalc(c, state, {chkReviewed:true}).result;
-  const text = L.buildEmrText(c, state, r, {when: new Date(2026, 11, 18, 23, 50)});
-  check('EMR có thông số, điểm thành phần, nguồn, thời điểm', 'phần 3.1',
-    ['Thông số đã nhập', 'Điểm thành phần', 'Nguồn:', '18/12/2026 23:50', 'UN'].every(x => text.includes(x)), true);
-  check('EMR là văn bản thuần', 'phần 3.1', /<[a-z]+>/.test(text), false);
-}
-
-check('ABG Winter đúng 26 ± 2 khi HCO3 12', '1,5×12+8', abg({ph:7.28,paco2:26,hco3:12,na:140,cl:104}).notes.join(' '), has('kỳ vọng 26 ± 2'));
-check('ABG kiềm chuyển hóa kỳ vọng 48.4', '40+0,7×12', abg({ph:7.50,paco2:48,hco3:36,na:140,cl:92}).notes.join(' '), has('48.4'));
-check('ABG hô hấp cấp kỳ vọng HCO3 27, mạn 36–39', HAND, abg({ph:7.21,paco2:70,hco3:27}).notes.join(' '), has('mạn 36–39'));
-check('ABG anion gap ca Winter = 24', HAND, abg({ph:7.28,paco2:26,hco3:12,na:140,cl:104}).ag, 24);
-check('SOFA điểm từng cơ quan ca S2', HAND, run('sofa', {pao2:90,fio2:60,support:'1',plt:80,bil:50,mapv:70,norepi:0.08,gcs:11,cr:200,uo:800}).result.parts.map(p=>p[1]).join(','), '3đ,2đ,2đ,3đ,2đ,2đ');
 check('NEWS2 điểm từng thành phần ca N1', HAND, run('news2', {age:70,preg:'0',rr:28,scale:'1',spo2:90,o2:'1',sbp:95,hr:118,acvpu:'C',temp:38.7}).result.parts.map(p=>p[1]).join(','), '3đ,3đ,2đ,2đ,2đ,3đ,1đ');
 check('eGFR CKD-EPI 2009 đối chiếu', HAND, run('egfr', {cr:95,age:55,sex:'male'}).result.en, has('2021: 82'));
 check('BSA Mosteller 1,69', HAND, run('bmi', {wt:62,ht:165,sex:'male'}).result.en, has('1.69'));
-check('Canxi hiệu chỉnh 2,24', '2,0+0,02×12', val('corr_ca', {ca:2.0,alb:28}), '2.24');
 check('IMPROVE không cộng trùng tuổi/thận', HAND, val('improve', {a85:true,a40:true,g30:true,g59:true}), '6');
 check('Padua ung thư+bất động+tuổi = 7', HAND, val('padua', {c:true,m:true,a:true}), 7);
 check('BWPS bão giáp', HAND, val('bwps', {temp:'25',cns:'20',gi:'10',hr:'20',hf:'5',af:true,pr:false}), 90);
-check('GOLD 2026 nhóm B khi 0 đợt cấp, triệu chứng nhiều', HAND, val('gold', {fev1:62,mmrc:'2',cat:12,em:0,es:0}), 'Nhóm B');
-check('GOLD một đợt nhập viện = E', HAND, val('gold', {fev1:62,mmrc:'1',cat:8,em:0,es:1}), 'Nhóm E');
-check('ACT 25 kiểm soát hoàn toàn', HAND, val('act', {q1:5,q2:5,q3:5,q4:5,q5:5}), 25);
 check('sPESI 0 nguy cơ thấp', HAND, val('spesi', {}), 0);
 check('TIMI NSTEMI 4 mục', HAND, val('timi', {m:'nstemi',n1:true,n2:true,n6:true,n7:true}), 4);
 check('TIMI STEMI tuổi 70 + tụt áp + Killip', HAND, val('timi', {m:'stemi',sa:'2',s2:true,s4:true}), 7);
 check('Framingham 2 chính đạt', HAND, run('framingham', {m1:true,m3:true}).result.val !== undefined, true);
 
 /* ================= Mốc khuyến cáo 19/12/2026: ca hai phía mốc mới ================= */
-check('GOLD 2026: đúng 1 đợt cấp vừa = E dù ít triệu chứng', 'GOLD 2026', val('gold', {fev1:62,mmrc:'1',cat:8,em:1,es:0}), 'Nhóm E');
-check('GOLD 2026: 0 đợt cấp, ít triệu chứng = A', 'GOLD 2026', val('gold', {fev1:62,mmrc:'1',cat:8,em:0,es:0}), 'Nhóm A');
-{
-  const r = run('gold', {fev1:62,mmrc:'1',cat:14,em:0,es:0}).result;
-  check('GOLD bất đồng mMRC/CAAT: CAAT quyết định = B', 'lựa chọn thiết kế, ghi rõ', r.val, 'Nhóm B');
-  check('GOLD bất đồng có cảnh báo', 'an toàn', r.warnings.join(' '), has('bất đồng'));
-  const r2 = run('gold', {fev1:62,mmrc:'3',cat:6,em:0,es:0}).result;
-  check('GOLD bất đồng chiều ngược: CAAT ít triệu chứng = A kèm cảnh báo', 'lựa chọn thiết kế', r2.val + r2.warnings.join(' '), has('Nhóm A'));
-}
 check('Thẩm thấu hiệu quả 308 đạt tiêu chí HHS', 'ADA/EASD 2024: 2×135+38=308 >300',
   run('osm_ag', {na:135,cl:100,hco3:20,glu:38,urea:18,alb:25}).result.bVi, has('Đạt tiêu chí thẩm thấu'));
 check('Thẩm thấu hiệu quả đúng 300 chưa đạt (cần >300)', 'ADA/EASD 2024',
@@ -297,9 +203,6 @@ check('QTc đúng 450 nam là kéo dài (≥, không phải >)', 'QT 450, nhịp
 check('QTc 449 nam chưa kéo dài', 'ranh giới', run('qtc', {qt:449,hr:60,sex:'male'}).result.bVi, has('Chưa kéo dài'));
 check('QTc 500 cảnh báo mạnh, nhãn ghi công thức', 'ranh giới',
   run('qtc', {qt:500,hr:60,sex:'female'}).result.bVi, has('Cảnh báo mạnh'));
-check('ACT 15 = rất kém', 'GINA 2026', run('act', {q1:3,q2:3,q3:3,q4:3,q5:3}).result.bVi, has('rất kém'));
-check('ACT 16 = chưa kiểm soát tốt', 'GINA 2026', run('act', {q1:4,q2:3,q3:3,q4:3,q5:3}).result.bVi, has('16–19'));
-check('ACT 20 = kiểm soát tốt', 'GINA 2026', run('act', {q1:4,q2:4,q3:4,q4:4,q5:4}).result.bVi, has('20–25'));
 {
   const r = run('map', {sbp:88,dbp:52,ctx:'septic',age:70}).result;
   check('MAP 64 ở tuổi 70 sốc nhiễm khuẩn: trong khoảng 60–65', 'SSC 2026', r.bVi, has('Trong mục tiêu'));
@@ -310,12 +213,6 @@ check('ACT 20 = kiểm soát tốt', 'GINA 2026', run('act', {q1:4,q2:4,q3:4,q4:
   check('MAP cao ngoài sốc không còn nhãn >110 phổ quát', 'bỏ mốc tự đặt',
     run('map', {sbp:180,dbp:110,ctx:'gen'}).result.bVi, 'Chỉ báo MAP');
 }
-check('KFRE 5 năm 4,3% vào vùng chuyển thận học', 'KDIGO 2024, tính tay Tangri',
-  run('kfre', {age:60,sex:'male',egfr:40,uacr:10}).result.vi, has('3–5%'));
-check('KFRE 2 năm 15,4% = đa ngành', 'KDIGO 2024', run('kfre', {age:50,sex:'female',egfr:25,uacr:100}).result.bVi, has('đa ngành'));
-check('KFRE 2 năm trên 40% = chuẩn bị thay thế, không lệnh lọc máu', 'KDIGO 2024',
-  run('kfre', {age:40,sex:'male',egfr:15,uacr:300}).result.vi, has('Không mốc nào là lệnh lọc máu'));
-check('KFRE thấp dưới mọi mốc', 'KDIGO 2024', run('kfre', {age:70,sex:'male',egfr:50,uacr:5}).result.bVi, has('Dưới các mốc'));
 check('NEWS2 nhiệt độ 38,04 làm tròn 38,0 = 0đ', 'RCP một thập phân',
   run('news2', {age:60,preg:'0',rr:16,scale:'1',spo2:97,o2:'0',sbp:120,hr:72,acvpu:'A',temp:38.04}).result.parts[6][1], '0đ');
 check('NEWS2 nhiệt độ 38,06 làm tròn 38,1 = 1đ', 'RCP một thập phân',
@@ -330,8 +227,6 @@ check('Wells PE 5,5 hiện cả hai mức và ba mức', 'Wells gốc',
   run('wells', {m:'pe',p1:true,p3:true,p7:true}).result.bVi, has('Ba mức: trung bình'));
 check('Wells DVT 2: nhiều khả năng nhưng vẫn trung bình', 'Wells gốc',
   run('wells', {m:'dvt',d1:true,d3:true}).result.bVi, has('trung bình (1–2)'));
-check('Canxi hiệu chỉnh không chẩn đoán', 'IOF/IFCC/EFLM 2026',
-  run('corr_ca', {ca:1.9,alb:25}).result.bVi, has('không chẩn đoán'));
 check('eGFR creatinine-cystatin nam 55 Cr95 Cys1,2 = 72', 'tính tay Inker 2021: 72,1',
   val('egfr', {cr:95,age:55,sex:'male',cys:1.2}), 72);
 check('eGFR creatinine-cystatin nữ 70 Cr150 Cys2,0 = 30', 'tính tay: 29,9',
@@ -365,31 +260,209 @@ check('Suy hô hấp: đạt tiêu chí khí máu, không phân độ', '1493/Q�
   run('arf', {air:'room',pao2:55,paco2:48,s1:true,s2:true}).result.bVi, has('Không phân độ'));
 check('Suy hô hấp: PaO2 trên oxy không đối chiếu mốc khí phòng', '1493/QĐ-BYT 2015',
   run('arf', {air:'o2',pao2:55}).result.vi, has('không đối chiếu thẳng'));
-check('SOFA gốc bỏ dải màu tổng tự tạo', 'Vincent 1996',
-  run('sofa', {pao2:70,fio2:80,support:'1',plt:15,bil:150,mapv:60,norepi:0.25,gcs:8,cr:350,uo:150}).result.lv, 'info');
-/* SOFA-2: biên vận mạch nằm trong mô tả ô chọn, nên test khóa cả chữ lẫn tổng */
-{
-  const cardio = calc('sofa2').inputs.find(i => i.k === 'cardio').opts.map(o => o.l).join(' ');
-  check('SOFA-2 biên vận mạch 0,2 / 0,4 và dopamin 20/40', 'SOFA-2 2025',
-    ['≤ 0,2', '> 0,2–0,4', '> 0,4', 'dopamin đơn độc ≤ 20', '> 40', 'cơ học'].every(x => cardio.includes(x)), true);
-  const base = {brain:'0',resp:'0',liver:'0',renal:'0',coag:'0'};
-  check('SOFA-2 NE ≤0,2 một mình = 2, thêm thuốc khác = 3', 'SOFA-2 2025',
-    val('sofa2', {...base,cardio:'2'}) + '/' + val('sofa2', {...base,cardio:'3'}), '2/3');
-  check('SOFA-2 tổng tối đa 24, không % tử vong', 'SOFA-2 2025',
-    run('sofa2', {brain:'4',resp:'4',cardio:'4',liver:'4',renal:'4',coag:'4'}).result.vi, has('không quy tổng điểm ra phần trăm'));
-  check('SOFA-2 sảng được điều trị = não mức 1', 'SOFA-2 2025',
-    calc('sofa2').inputs[0].opts[1].l, has('sảng'));
-  check('SOFA-2 thận: đủ tiêu chí RRT là mức 4', 'SOFA-2 2025',
-    calc('sofa2').inputs.find(i=>i.k==='renal').opts[4].l, has('đủ tiêu chí'));
-}
 check('GRACE >140: xâm lấn sớm nên cân nhắc, không % 6 tháng', 'ESC ACS 2023',
   run('grace', {age:65,hr:85,sbp:125,cr:90,kil:'2',st:true,mk:true}).result.vi, (x)=>String(x).includes('nên được cân nhắc') && !String(x).includes('6 tháng >'));
 check('Killip không in % tử vong ở nhãn', 'bỏ % cố định',
   run('killip', {c:'IV'}).result.bVi, (x)=>!String(x).includes('%'));
-check('pc-ASPECTS đúng 6: hai hội tách nhau', 'AHA 2026 vs ESO 2024',
-  run('pc_aspects', {mod:'ncct',thl:true,thr:true,cbl:true,cbr:true}).result.bVi, has('hai hội'));
 check('FENa giữ natri mạnh, không chẩn đoán ATN', 'mô tả sinh lý',
   run('fena', {una:18,sna:140,ucr:6000,scr:180}).result.bVi, has('giữ natri mạnh'));
+
+/* ================= Đúng 42 thang Linh đang dùng =================
+   Danh sách này chép từ bản đang chạy trên Medscore-VN.26 ngày 22/12/2026.
+   Nó là hàng rào, không phải tài liệu: thêm, bỏ, gộp hay đổi chuyên khoa
+   một thang là kiểm thử đỏ ngay. */
+const EXPECTED = {
+  cardio: 'score2 cha2ds2va hasbled heart timi grace killip scai nyha framingham ehra padua improve wells spesi h2fpef qtc map',
+  pulm: 'mmrc arf curb65 pf',
+  endo: 'score2dm bmi glucose corr_na osm_ag bwps findrisc lt4',
+  nephro: 'egfr crcl kdigo_ckd kdigo_aki fena fwd',
+  acute: 'news2 qsofa gcs abcd2',
+  gastro: 'childpugh meld3'
+};
+for (const [k, ids] of Object.entries(EXPECTED)) {
+  check(`Chuyên khoa ${k} đúng từng thang và đúng thứ tự`, 'bản trên mạng 22/12/2026',
+    L.CALCULATORS.filter(c => c.spec === k).map(c => c.id).join(' '), ids);
+}
+check('Sáu chuyên khoa, không còn hồi sức hay đột quỵ', 'danh mục',
+  Object.keys(L.SPEC_META).join(','), 'cardio,pulm,endo,nephro,acute,gastro');
+check('Không thang nào của bản 58 lọt vào', 'hàng rào danh sách',
+  'gold cat act bode corr_ca kfre sofa sofa2 abg nihss race lams aspects pc_aspects mrs ich hunt_hess wfns'
+    .split(' ').filter(id => calc(id)).join(','), '');
+check('Mặc định duy nhất là vùng SCORE2, không số người bệnh nào điền sẵn', 'an toàn',
+  L.CALCULATORS.flatMap(c => c.inputs.filter(i => i.def !== undefined).map(i => c.id + '.' + i.k)).join(','), 'score2.reg');
+check('Mở thang nào cũng trống thì không có kết quả', 'an toàn',
+  L.CALCULATORS.filter(c => {
+    const st = {}; c.inputs.forEach(i => { if (i.def !== undefined) st[i.k] = i.def; });
+    return L.evaluateCalc(c, st, {}).result;
+  }).map(c => c.id).join(','), '');
+
+/* ================= Tiêu hóa – Gan, tính tay ================= */
+check('Child–Pugh mọi mục 1đ = A, 5 điểm', HAND,
+  run('childpugh', {bili:25,alb:38,inr:1.2,asc:'1',enc:'1'}).result.val + '|' + run('childpugh', {bili:25,alb:38,inr:1.2,asc:'1',enc:'1'}).result.unit, 'A|5 / 15 điểm');
+check('Child–Pugh 3+3+3+3+2 = C, 14 điểm', HAND,
+  run('childpugh', {bili:120,alb:24,inr:2.6,asc:'3',enc:'2'}).result.val + '|' + run('childpugh', {bili:120,alb:24,inr:2.6,asc:'3',enc:'2'}).result.unit, 'C|14 / 15 điểm');
+check('Child–Pugh bilirubin đúng 34 µmol/L = 2đ theo bảng SI', 'biên SI, không đổi mg/dL trước',
+  run('childpugh', {bili:34,alb:38,inr:1.2,asc:'1',enc:'1'}).result.parts[0][1], '2đ');
+check('Child–Pugh bilirubin 33,9 = 1đ, 50 = 2đ, 51 = 3đ', 'biên SI hai phía',
+  [33.9,50,51].map(b => run('childpugh', {bili:b,alb:38,inr:1.2,asc:'1',enc:'1'}).result.parts[0][1]).join(','), '1đ,2đ,3đ');
+check('Child–Pugh albumin 35 = 2đ, 28 = 2đ, 27,9 = 3đ', HAND,
+  [35,28,27.9].map(a => run('childpugh', {bili:20,alb:a,inr:1.2,asc:'1',enc:'1'}).result.parts[1][1]).join(','), '2đ,2đ,3đ');
+check('Child–Pugh A không tự kết luận còn bù', 'mất bù định nghĩa bằng biến cố',
+  run('childpugh', {bili:25,alb:38,inr:1.2,asc:'1',enc:'1'}).result.vi, has('không phải chứng nhận còn bù'));
+check('Child–Pugh ô rỗng không ra B 7 điểm như bản mạng', 'an toàn',
+  run('childpugh', {asc:'1',enc:'1'}).validation.status, 'missing');
+check('Child–Pugh bilirubin 0 bị chặn sinh lý', 'an toàn',
+  run('childpugh', {bili:0,alb:38,inr:1.2,asc:'1',enc:'1'}).validation.status, 'invalid');
+/* MELD tính tay độc lập bằng Python từ công thức Kim 2021:
+   nam 34/17,1 · INR 1,4 · Cr 110/88,4 · Na 133 · alb 3,2 -> 17,68 -> 18.
+   nữ lọc máu, bili 200, INR 2,5, Cr cố định 3, Na kẹp 125, alb 2,0 -> 41,63 -> trần 40. */
+check('MELD 3.0 nam = 18', 'tính tay Kim 2021: 17,68',
+  val('meld3', {sex:'male',bili:34,inr:1.4,cr:110,na:133,alb:32}), 18);
+check('MELD 3.0 nữ lọc máu = trần 40 và nói rõ giới hạn đã áp', 'tính tay: 41,63',
+  run('meld3', {sex:'female',bili:200,inr:2.5,cr:300,dial:true,na:120,alb:20}).result.val + '|' +
+  run('meld3', {sex:'female',bili:200,inr:2.5,cr:300,dial:true,na:120,alb:20}).result.warnings.join(' '),
+  (x) => x.startsWith('40|') && x.includes('lọc máu') && x.includes('natri 120 → 125'));
+check('MELD 3.0 xét nghiệm bình thường chạm sàn 6', HAND,
+  val('meld3', {sex:'male',bili:10,inr:1.0,cr:70,na:140,alb:42}), 6);
+check('MELD 18 nằm dải đã qua mốc 15, không phải trung bình tự đặt', 'mốc AASLD/AST',
+  run('meld3', {sex:'male',bili:34,inr:1.4,cr:110,na:133,alb:32}).result.bVi, has('15–19'));
+check('MELD ô rỗng không có điểm', 'an toàn', run('meld3', {sex:'male'}).validation.status, 'missing');
+check('MELD natri 13 bị chặn, không kẹp thầm thành 125', 'sinh lý trước giới hạn công thức',
+  run('meld3', {sex:'male',bili:34,inr:1.4,cr:110,na:13,alb:32}).validation.status, 'invalid');
+check('GCS 10 không mượn nhãn chấn thương sọ não', 'bệnh cảnh',
+  run('gcs', {e:'3',v:'3',m:'4'}).result.bVi, (x) => !/vừa|trung bình|tổn thương/i.test(x));
+
+/* ================= Vòng kiểm chéo 22/12/2026: huy hiệu phải đúng trước =================
+   Bốn lỗi này đều hiện ngay trên huy hiệu hoặc câu đầu của kết quả, trong khi
+   cảnh báo và phần chiến lược ở dưới đã nói đúng. Mỗi ca dưới đây khóa một
+   nhánh, kể cả phía còn lại của mốc để việc sửa không cắt mất phần đúng. */
+{
+  const hi = run('cha2ds2va', {a2:true,h:true}).result;
+  check('CHA₂DS₂-VA ≥2: huy hiệu là ngưỡng của khuyến cáo, không phải y lệnh', 'app trình bày tiêu chí',
+    hi.bVi, x => x.includes('ngưỡng ESC 2024') && !/chỉ định chống đông/i.test(x));
+  check('CHA₂DS₂-VA ≥2: phiên giải giữ Class I nhưng để bác sĩ quyết', 'ESC 2024',
+    hi.vi, x => x.includes('Class I/C') && x.includes('không phải y lệnh'));
+  check('CHA₂DS₂-VA 1đ là vùng cân nhắc, 0đ vẫn nhắc ngoại lệ', 'ESC 2024',
+    run('cha2ds2va', {h:true}).result.bVi + '|' + run('cha2ds2va', {}).result.vi,
+    x => x.startsWith('Vùng cân nhắc') && x.includes('bệnh cơ tim phì đại'));
+  check('Padua tiếng Anh không còn "Prophylaxis indicated"', 'app trình bày tiêu chí',
+    run('padua', {c:true,m:true}).result.en, x => !/indicated/i.test(x) && x.includes('does not order prophylaxis'));
+}
+check('mMRC ≥2 nói rõ app không có CAAT hay thang xếp nhóm GOLD', 'đúng 42 thang',
+  run('mmrc', {g:'3'}).result.vi, x => x.includes('không có CAAT') && !x.includes('app để CAAT'));
+check('mMRC ít triệu chứng cũng không hứa CAAT trong app', 'đúng 42 thang',
+  run('mmrc', {g:'1'}).result.vi, has('ngoài app'));
+check('qSOFA dương tính: xét nghiệm cơ quan trong app, SOFA/SOFA-2 ngoài app', 'đúng 42 thang',
+  run('qsofa', {rr:26,gcs:14,sbp:98}).result.vi,
+  x => x.includes('không có SOFA gốc hay SOFA-2') && x.includes('xét nghiệm cơ quan'));
+check('CURB-65 nhắc PSI thì ghi app không có thang này', 'đúng 42 thang',
+  run('curb65', {mode:'curb',r:true}).result.vi, has('PSI (app không có thang này)'));
+{
+  /* Bài học vẫn so sánh với thang ngoài 42 thang, nhưng lần nhắc đầu trong
+     một đoạn phải mang dấu "(ngoài app)"; thang có thật vẫn thành liên kết. */
+  const appSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  const grab = (name, next) => { const a = appSrc.indexOf('function ' + name); return appSrc.slice(a, appSrc.indexOf(next, a)); };
+  const ctxR = { console, CALCULATORS: L.CALCULATORS };
+  vm.createContext(ctxR);
+  vm.runInContext(grab('esc', '\nfunction showToast') + grab('richText', '\nconst paras') +
+    ";globalThis.__rt = richText('[[sofa|SOFA]] và [[cat|CAAT]] cạnh [[news2|NEWS2]]; nhắc lại [[sofa|SOFA]].')", ctxR);
+  check('Bài học: SOFA/CAAT mang dấu ngoài app đúng một lần, NEWS2 vẫn là liên kết', 'richText trong app.js',
+    ctxR.__rt, x => x.includes('SOFA (ngoài app)') && x.includes('CAAT (ngoài app)') &&
+      x.split('(ngoài app)').length === 3 && x.includes('href="#/learn/news2"') && !x.includes('#/learn/sofa'));
+}
+/* AKI: chẩn đoán trước, phân độ sau. 353,6 là "tăng tới", không phải "đang ở". */
+check('AKI nền 300 lên 360 trong 7 ngày chưa phải AKI, không độ 3', 'KDIGO 2012: 1,2 lần',
+  val('kdigo_aki', {base:300,curr:360,when:'7d',uo:'0'}), 'Không AKI');
+check('AKI nền 340 lên 360 trong 48 giờ (+20) cũng chưa đạt tiêu chí', 'KDIGO 2012: cần +26,5',
+  val('kdigo_aki', {base:340,curr:360,when:'48h',uo:'0'}), 'Không AKI');
+check('AKI nền cao chưa đạt tiêu chí mà thiểu niệu độ 2 thì độ là 2', 'độ đến từ nước tiểu',
+  run('kdigo_aki', {base:300,curr:360,when:'7d',uo:'2'}).result.val + '|' +
+  run('kdigo_aki', {base:300,curr:360,when:'7d',uo:'2'}).result.warnings.join(' '),
+  x => x.startsWith('AKI Độ 2|') && x.includes('không xếp độ 3'));
+check('AKI 300 lên 360 trong 48 giờ là tăng cấp thật, độ 3 theo mốc tuyệt đối', 'KDIGO 2012: +60 trong 48 giờ',
+  run('kdigo_aki', {base:300,curr:360,when:'48h',uo:'0'}).result.val + '|' +
+  run('kdigo_aki', {base:300,curr:360,when:'48h',uo:'0'}).result.warnings.join(' '),
+  x => x.startsWith('AKI Độ 3|') && x.includes('mốc tuyệt đối'));
+check('AKI 200 lên 360 trong 7 ngày (1,8 lần) vẫn độ 3', 'KDIGO 2012',
+  val('kdigo_aki', {base:200,curr:360,when:'7d',uo:'0'}), 'AKI Độ 3');
+check('AKI 85 lên 160 trong 7 ngày vẫn độ 1, mốc tuyệt đối không dính vào', 'KDIGO 2012',
+  val('kdigo_aki', {base:85,curr:160,when:'7d',uo:'0'}), 'AKI Độ 1');
+{
+  const r = run('map', {sbp:160,dbp:100,ctx:'septic',age:40}).result;
+  check('MAP 120 tuổi 40 sốc nhiễm khuẩn không còn xanh "trong mục tiêu"', 'SSC 2026: 65 là mốc, không phải khoảng',
+    r.val + '|' + r.lv + '|' + r.bVi, x => x.startsWith('120|moderate|Trên mốc ban đầu nhiều'));
+  check('MAP 120 nói rõ mốc 80 là của app, không phải ngưỡng SSC', 'không bịa khuyến cáo',
+    r.vi, has('không phải ngưỡng của SSC'));
+  check('MAP 70 tuổi 40 là đã đạt mốc, MAP 81 đổi câu hỏi', 'hai phía mốc mô tả',
+    run('map', {sbp:100,dbp:55,ctx:'septic',age:40}).result.bVi + '|' +
+    run('map', {sbp:113,dbp:65,ctx:'septic',age:40}).result.bVi,
+    x => x.startsWith('Đã đạt mốc') && x.includes('|Trên mốc ban đầu nhiều'));
+  check('MAP 120 tuổi 70 vẫn là trên khoảng 60–65', 'SSC 2026',
+    run('map', {sbp:160,dbp:100,ctx:'septic',age:70}).result.bVi, has('Trên khoảng ban đầu'));
+  check('MAP 64 tuổi 40 vẫn dưới mốc 65', 'phía còn lại không bị cắt mất',
+    run('map', {sbp:88,dbp:52,ctx:'septic',age:40}).result.bVi, has('Dưới mục tiêu'));
+}
+{
+  const r9 = run('timi', {m:'stemi',sa:'3',s1:true,s2:true,s3:true}).result;
+  check('TIMI STEMI 9đ: 35,9% cho cả nhóm trên 8, không phải >35,9%', 'Morrow 2000',
+    r9.val + '|' + r9.bVi + '|' + r9.vi, x => x.startsWith('9|') && x.includes('35,9%') && !x.includes('>35'));
+  check('TIMI STEMI 14đ vẫn cùng nhóm 35,9%', 'Morrow 2000',
+    run('timi', {m:'stemi',sa:'3',s1:true,s2:true,s3:true,s4:true,s5:true,s6:true,s7:true}).result.vi, has('35,9%'));
+  check('TIMI STEMI 8đ giữ số riêng 26,8%', 'Morrow 2000',
+    run('timi', {m:'stemi',sa:'2',s1:true,s2:true,s3:true}).result.vi, has('26,8%'));
+}
+check('Thiếu nước tự do: natri dưới mục tiêu bị chặn ở cửa nhập', 'kiểm tra chéo',
+  run('fwd', {na:130,tg:140,wt:60,g:'0.6',when:'chronic'}).validation.status, 'notapplicable');
+check('Thiếu nước tự do: hàm tính tự giữ hàng rào, không huy hiệu âm', 'an toàn hai lớp',
+  JSON.stringify(calc('fwd').calc({na:130,tg:140,wt:60,g:'0.6',when:'chronic'})),
+  x => !/-\d/.test(JSON.parse(x).bVi + JSON.parse(x).val) && JSON.parse(x).val === 'Không thiếu');
+check('Thiếu nước tự do thật vẫn ra 3,86 L', 'phía còn lại',
+  val('fwd', {na:155,tg:140,wt:60,g:'0.6',when:'chronic'}), '3.86');
+check('Natri hiệu chỉnh không tô màu nguy cơ ở cả hai đầu', 'phép quy đổi, không phải thang',
+  [run('corr_na', {na:120,glu:10}).result.lv, run('corr_na', {na:130,glu:25}).result.lv,
+   run('corr_na', {na:150,glu:30}).result.lv].join(','), 'info,info,info');
+
+/* Hồ sơ, thư viện và chiến lược phải cùng một danh sách với phần tính */
+{
+  const c = calc('news2');
+  const state = {age:70,preg:'0',rr:28,scale:'1',spo2:90,o2:'1',sbp:95,hr:118,acvpu:'C',temp:38.7};
+  const r = L.evaluateCalc(c, state, {chkReviewed:true}).result;
+  const text = L.buildEmrText(c, state, r, {when: new Date(2026, 11, 22, 3, 5)});
+  check('EMR có thông số, điểm thành phần, nguồn, thời điểm', 'hồ sơ',
+    ['Thông số đã nhập','Điểm thành phần','Nguồn:','22/12/2026 03:05'].every(x => text.includes(x)), true);
+  check('EMR là văn bản thuần', 'hồ sơ', /<[a-z]+>/.test(text), false);
+}
+{
+  const ctx2 = { console };
+  vm.createContext(ctx2);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'learn.js'), 'utf8') +
+    ';globalThis.__={LEARN,CHAINS}', ctx2);
+  const { LEARN, CHAINS } = ctx2.__;
+  check('Thư viện học đúng 42 bài, khớp từng thang', 'không liên kết chết',
+    Object.keys(LEARN).sort().join(','), L.CALCULATORS.map(c => c.id).sort().join(','));
+  check('Mọi bước chuỗi trỏ tới thang có thật hoặc ngoài app', 'không liên kết chết',
+    CHAINS.flatMap(ch => ch.steps).filter(s => s.calc && !calc(s.calc)).length, 0);
+  check('Mọi lối tắt tình huống trỏ tới thang có thật', 'không liên kết chết',
+    L.BUNDLES.flatMap(b => b.calcs).filter(id => !calc(id)).join(','), '');
+}
+{
+  /* File chiến lược thiếu không làm hỏng app, nhưng file đã có mặt thì
+     không được chứa thang ngoài danh sách, và hàm phải trả được nội dung
+     cho một ca thật. */
+  const dir = path.join(__dirname, '..', 'js', 'chien-luoc');
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.js')) : [];
+  const ctx3 = { console };
+  vm.createContext(ctx3);
+  for (const f of files) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx3);
+  const CL = vm.runInContext("typeof CHIEN_LUOC !== 'undefined' ? CHIEN_LUOC : {}", ctx3);
+  check('Chiến lược không chứa thang ngoài 42', 'hàng rào danh sách',
+    Object.keys(CL).filter(id => !calc(id)).join(','), '');
+  const sample = {sex:'male',bili:34,inr:1.4,cr:110,na:133,alb:32};
+  const st = CL.meld3 && CL.meld3(sample, run('meld3', sample).result);
+  check('Chiến lược MELD trả nghĩa, việc ngay và nguồn', 'lược đồ chiến lược',
+    !CL.meld3 || !!(st && st.nghia && st.ngay.length && st.nguon), true);
+  console.log(`(chiến lược có mặt cho ${Object.keys(CL).length}/42 thang từ ${files.length} file)`);
+}
 
 console.log(`\nMedScore VN — ${pass + fail} ca kiểm thử: ${pass} đạt, ${fail} thất bại\n`);
 if (failures.length) { console.log(failures.join('\n\n')); process.exit(1); }

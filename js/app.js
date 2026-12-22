@@ -6,14 +6,24 @@
    là trống, và localStorage chỉ còn giữ danh sách yêu thích và tab dùng lần trước.
    ============================================================================ */
 
+/* Dấu phiên bản hiện ở chân trang chủ và trong bản sao chép hồ sơ, để Linh
+   biết máy mình đang chạy bản nào khi báo lỗi. Đổi cùng lúc với CACHE
+   trong sw.js. */
+/* 2.3.0 chứ không phải 2.0.0: repo từng có APK 2.2 (versionCode 4) của bản
+   điền sẵn số, nên bản này phải mang số cao hơn ở cả web lẫn APK để máy
+   không coi nó là bản lùi. */
+const APP_VERSION = '2.3.0';
+const APP_DATE = '22/12/2026';
 const FAVS_KEY = 'medscore_vn26_favs';
+const THEME_KEY = 'medscore_vn26_theme';
 const LAST_VIEW_KEY = 'medscore_vn26_last_view';
 /* Phiên bệnh nhân và lịch sử đã bị xóa hẳn theo yêu cầu của người dùng;
    dọn luôn khóa cũ để máy họ không còn dữ liệu thừa. */
-const LEGACY_KEYS = ['medscore_session_v2', 'medscore_history_v2'];
+/* 'medscore_vn26_history' là lịch sử kết quả của bản 42 thang từng ghi đè
+   lên GitHub Pages ngày 20/12/2026; bản này dọn nó ngay lần mở đầu. */
+const LEGACY_KEYS = ['medscore_session_v2', 'medscore_history_v2', 'medscore_vn26_history'];
 
 let activeFilter = 'cardio';   /* một chuyên khoa, hoặc 'fav' */
-let searchOpen = false;
 let preSearchScroll = null;
 let searchQuery = '';
 let currentCalc = null;
@@ -21,6 +31,7 @@ let activeBundle = null;
 let favs = [];
 let currentEntry = null;   /* nhập liệu của thang đang mở, và chỉ thang đó */
 let lastEvaluation = null;
+let lastStrategy = null;
 let homeScroll = 0;        /* vị trí cuộn trang chủ, để quay lại đúng chỗ */
 let pendingHomeScroll = null;
 let lastView = 'home';
@@ -74,8 +85,8 @@ function updateTopFav() {
   btn.style.color = isF ? '#f59e0b' : '#94a3b8';
 }
 
-/* Không còn tab Tất cả: 58 thẻ thì chẳng ai cuộn thật, mà ô tìm kiếm giờ
-   quét cả 58 thang nên nó làm đúng việc của tab đó, nhanh hơn. Còn lại sáu
+/* Không còn tab Tất cả: 42 thẻ thì chẳng ai cuộn thật, mà ô tìm kiếm giờ
+   quét cả 42 thang nên nó làm đúng việc của tab đó, nhanh hơn. Còn lại sáu
    tab chuyên khoa trong lưới 3 × 2 trên điện thoại (một hàng trên máy
    tính), Yêu thích thu thành nút ngôi sao và tìm kiếm thành nút kính lúp ở
    hàng trên cùng. Thanh dính vì thế chỉ còn các tab. */
@@ -84,8 +95,8 @@ const TABS = [
   { k: 'pulm', label: 'Hô hấp' },
   { k: 'endo', label: 'Nội tiết' },
   { k: 'nephro', label: 'Thận' },
-  { k: 'icu', label: 'Hồi sức' },
-  { k: 'neuro', label: 'Đột quỵ' }
+  { k: 'acute', label: 'Cấp cứu' },
+  { k: 'gastro', label: 'Tiêu hóa – Gan' }
 ];
 const isSpec = k => TABS.some(t => t.k === k);
 const isHomeView = k => isSpec(k) || k === 'fav';
@@ -126,8 +137,6 @@ function renderFilterBar() {
     n.textContent = favs.length;
     n.classList.toggle('hidden', !favs.length);
   }
-  const sb = document.getElementById('searchBtn');
-  if (sb) { sb.classList.toggle('active', searchOpen); sb.setAttribute('aria-expanded', searchOpen); }
 }
 
 /* Bấm tab là một quyết định rõ ràng, nên nó đóng luôn tìm kiếm đang dở và
@@ -147,28 +156,27 @@ function showFavorites() { setFilter('fav'); }
    cuộn xem kết quả chữ đang tìm vẫn ở trước mắt. Chỗ đang đứng trước khi
    tìm (tab hoặc yêu thích, kèm vị trí cuộn) không bị đụng tới: xóa chữ hay
    đóng tìm kiếm là quay về đúng chỗ đó. */
+
+/* Ô tìm nằm sẵn trong thanh dính, không giấu sau kính lúp nữa: giữa ca,
+   việc phải nhớ bấm một biểu tượng trước khi gõ là một chạm và một lần
+   đoán không cần thiết. Kính lúp còn lại làm biểu tượng trong chính ô. */
 function openSearch() {
-  if (!searchOpen) {
-    searchOpen = true;
-    preSearchScroll = window.scrollY;
-    document.getElementById('searchRow').classList.remove('hidden');
-    renderFilterBar();
-  }
   const inp = document.getElementById('searchInput');
+  if (preSearchScroll == null) preSearchScroll = window.scrollY;
   inp.focus({ preventScroll: true });
   inp.select();
 }
+
+
 function hideSearch() {
-  searchOpen = false;
   searchQuery = '';
   preSearchScroll = null;
-  const row = document.getElementById('searchRow');
-  if (row) row.classList.add('hidden');
   const inp = document.getElementById('searchInput');
   if (inp) inp.value = '';
   const btn = document.getElementById('clearSearchBtn');
   if (btn) btn.classList.add('hidden');
 }
+
 function restorePreSearch() {
   const y = preSearchScroll;
   renderGrid();
@@ -182,13 +190,14 @@ function clearSearch() {
   restorePreSearch();
   inp.focus({ preventScroll: true });
 }
+
 function closeSearch() {
   const y = preSearchScroll;
   hideSearch();
   renderGrid();
   if (y != null) window.scrollTo({ top: y, behavior: 'instant' });
-  document.getElementById('searchBtn').focus({ preventScroll: true });
 }
+
 function clearSearchState() { hideSearch(); }
 
 function scrollToListTop() {
@@ -196,64 +205,88 @@ function scrollToListTop() {
   window.scrollTo({ top: hdr ? hdr.offsetHeight : 0, behavior: 'instant' });
 }
 
+
+/* Chuẩn hóa cho tìm kiếm: bỏ dấu, hạ chỉ số dưới (CHA₂DS₂ -> cha2ds2,
+   H₂FPEF -> h2fpef) và bỏ dấu câu, nên "curb65", "curb-65" và "CURB 65"
+   đều tới cùng một thang. */
+function searchNorm(x) {
+  return stripVN(x).replace(/[₀₁₂₃₄₅₆₇₈₉]/g, d => '₀₁₂₃₄₅₆₇₈₉'.indexOf(d))
+    .replace(/[²³]/g, d => d === '²' ? '2' : '3').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+const compact = x => searchNorm(x).replace(/ /g, '');
+/* Xếp hạng theo chỗ khớp, không theo thứ tự trong danh mục: gõ "gcs" phải
+   đưa GCS lên đầu chứ không phải một thang tim mạch chỉ nhắc GCS trong mô
+   tả. Enter mở đúng kết quả đầu này. */
+function searchScore(c, q, qc) {
+  const short = searchNorm(c.short), shortC = compact(c.short);
+  const vi = searchNorm(c.vi), en = searchNorm(c.en), kw = searchNorm(c.kw);
+  const hay = `${short} ${vi} ${en} ${kw} ${searchNorm(c.sub)} ${searchNorm(SPEC_META[c.spec].label)}`;
+  if (!q.split(' ').every(t => hay.includes(t) || shortC.includes(t))) return -1;
+  let sc = 0;
+  if (shortC === qc) sc += 100;
+  else if (shortC.startsWith(qc)) sc += 80;
+  else if (short.split(' ').some(w => w.startsWith(q.split(' ')[0]))) sc += 60;
+  else if (shortC.includes(qc)) sc += 50;
+  if (vi.includes(q)) sc += 25;
+  if (en.includes(q)) sc += 20;
+  if (kw.includes(q)) sc += 15;
+  if (favs.includes(c.id)) sc += 3;
+  return sc;
+}
+let searchResults = [];
 function renderGrid() {
-  const q = stripVN(searchQuery.trim());
-  /* Có chữ tìm là quét cả 58 thang, bất kể đang ở chuyên khoa nào hay ở
-     Yêu thích — tìm kiếm thay thế tab Tất cả, nên nó không được bị giới
-     hạn bởi chỗ người dùng tình cờ đang đứng. */
+  const q = searchNorm(searchQuery);
+  /* Có chữ tìm là quét cả 42 thang, bất kể đang ở chuyên khoa nào hay ở
+     Yêu thích — tìm kiếm thay thế tab Tất cả. */
   const list = q
-    ? CALCULATORS.filter(c => {
-        const hay = stripVN(`${c.short} ${c.vi} ${c.en} ${c.sub} ${c.kw} ${SPEC_META[c.spec].label}`);
-        return q.split(/\s+/).every(t => hay.includes(t));
-      })
+    ? CALCULATORS.map(c => [searchScore(c, q, compact(searchQuery)), c])
+        .filter(x => x[0] >= 0).sort((a, b) => b[0] - a[0]).map(x => x[1])
     : CALCULATORS.filter(c => activeFilter === 'fav' ? favs.includes(c.id) : c.spec === activeFilter);
+  searchResults = q ? list : [];
   renderFilterBar();
   document.getElementById('resultCount').textContent = q
-    ? `${list.length} kết quả trong cả ${CALCULATORS.length} thang điểm`
+    ? `${list.length} kết quả trong cả ${CALCULATORS.length} thang · Enter mở kết quả đầu`
     : `${list.length} thang điểm`;
-  /* Lối tắt tình huống ẩn khi đang tìm, để kết quả hiện ngay dưới thanh dính. */
   const bs = document.getElementById('bundleSection');
-  if (bs) bs.classList.toggle('hidden', !!q);
+  if (bs) bs.classList.toggle('hidden', !!q || activeFilter === 'fav');
   const ct = document.getElementById('calcSectionTitle');
-  if (ct) ct.textContent = q ? `Tìm "${searchQuery.trim()}" trong tất cả chuyên khoa` : tabTitle(activeFilter);
+  if (ct) ct.textContent = q ? `Tìm "${searchQuery.trim()}"` : tabTitle(activeFilter);
   const grid = document.getElementById('calcGrid');
   const emp = document.getElementById('emptyState');
   if (!list.length) { grid.innerHTML = ''; renderEmptyState(q); emp.classList.remove('hidden'); return; }
   emp.classList.add('hidden');
-  grid.innerHTML = list.map(c => {
+  /* Một hàng cho một thang: tên, một dòng nghĩa, ngôi sao. Thẻ cũ có thêm
+     tên tiếng Anh, mô tả hai dòng và nguồn, nên Tim mạch 18 thang là mấy
+     màn cuộn; nguồn và tên Anh vẫn còn nguyên trong màn tính. Nhãn chuyên
+     khoa chỉ hiện khi danh sách trộn nhiều chuyên khoa. */
+  const mixed = !!q || activeFilter === 'fav';
+  grid.innerHTML = list.map((c, i) => {
     const sp = SPEC_META[c.spec], isF = favs.includes(c.id);
     return `
-      <article class="calc-card" tabindex="0" role="button" aria-label="${esc(c.short)}"
-        onclick="openCalculator('${c.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCalculator('${c.id}')}">
-        <div>
-          <div class="card-top">
-            <span class="spec-tag ${sp.cls}">${esc(sp.label)}</span>
-            <button class="fav-btn ${isF ? 'is-fav' : ''}" onclick="toggleFav('${c.id}', event)" aria-label="Yêu thích ${esc(c.short)}">${isF ? '★' : '☆'}</button>
-          </div>
-          <h3 class="card-title-vi">${esc(c.short)}</h3>
-          <p class="card-title-en">${esc(c.en)}</p>
-          <p class="card-desc">${esc(c.sub)}</p>
-        </div>
-        <div class="card-foot">
-          <span>${esc(c.guide)}</span>
-          <span class="card-foot-cta">Chấm điểm →</span>
-        </div>
-      </article>`;
+      <div class="calc-row ${q && i === 0 ? 'is-first' : ''}">
+        <button type="button" class="calc-row-main" onclick="openCalculator('${c.id}')"
+          aria-label="${esc(c.short)}${mixed ? ', ' + esc(sp.label) : ''}">
+          <span class="calc-row-text">
+            <span class="calc-row-title">${esc(c.short)}${mixed ? ` <span class="spec-tag ${sp.cls}">${esc(sp.label)}</span>` : ''}</span>
+            <span class="calc-row-sub">${esc(c.sub)}</span>
+          </span>
+          <span class="calc-row-arrow" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="fav-btn ${isF ? 'is-fav' : ''}" onclick="toggleFav('${c.id}', event)"
+          aria-label="${isF ? 'Bỏ ghim' : 'Ghim'} ${esc(c.short)}" aria-pressed="${isF}">${isF ? '★' : '☆'}</button>
+      </div>`;
   }).join('');
 }
 
-/* Trạng thái trống phải nói rõ vì sao trống và bấm gì tiếp; một câu "không
-   tìm thấy" chung chung cho mọi trường hợp là thứ làm tab trông như bị lỗi. */
 function renderEmptyState(q) {
   const emp = document.getElementById('emptyState');
   if (q) {
     emp.innerHTML = `
       <div class="empty-icon" aria-hidden="true">🔍</div>
       <div class="empty-title">Không thang điểm nào khớp "${esc(searchQuery.trim())}"</div>
-      <p class="empty-note">Đã tìm trong cả ${CALCULATORS.length} thang của mọi chuyên khoa rồi. Thử tên tiếng Anh hoặc từ khóa không dấu (egfr, nihss, curb65, khi mau...).</p>
+      <p class="empty-note">Đã tìm trong cả ${CALCULATORS.length} thang của mọi chuyên khoa rồi. Thử tên tiếng Anh hoặc từ khóa không dấu (egfr, gcs, curb65, meld, xo gan...).</p>
       <div class="empty-actions">
-        <button class="bb-btn" onclick="closeSearch()">Đóng tìm kiếm, về ${esc(tabTitle(activeFilter))}</button>
-        <button class="bb-btn bb-btn-ghost" onclick="clearSearch()">Xóa chữ tìm</button>
+        <button class="bb-btn" onclick="closeSearch()">Xóa chữ tìm, về ${esc(tabTitle(activeFilter))}</button>
       </div>`;
     return;
   }
@@ -275,8 +308,8 @@ function renderEmptyState(q) {
    Nó còn lại đúng một việc có ích: mở nhanh nhóm thang hay dùng cùng nhau,
    và chuyển giữa chúng bằng thanh điều hướng trong màn hình tính. Vì vậy
    trên trang chủ nó chỉ là một hàng nút nhỏ, không phải sáu thẻ lớn. */
-const BUNDLE_SHORT = { af: 'Rung nhĩ', ckd: 'Bệnh thận mạn', copd: 'COPD', stroke: 'Đột quỵ cấp',
-  sepsis: 'Nhiễm khuẩn', acs: 'Đau ngực' };
+const BUNDLE_SHORT = { acs: 'Đau ngực', af: 'Rung nhĩ', sepsis: 'Nhiễm khuẩn huyết',
+  hohap: 'Suy hô hấp', than: 'Thận', gan: 'Xơ gan', dotquy: 'Nghi đột quỵ' };
 
 function renderBundles() {
   const el = document.getElementById('bundleGrid');
@@ -407,11 +440,34 @@ function inputBadges(calc, inp) {
   return inp.opt ? '<span class="opt-badge">tùy chọn</span>' : '';
 }
 
+
+/* Lựa chọn ngắn thì xếp hai cột để cả nhóm nằm trong một khung nhìn;
+   nhãn dài giữ một cột vì chữ bị bóp còn tệ hơn cuộn thêm một chút. */
+function optGridClass(inp) {
+  const longest = Math.max(...inp.opts.map(o => String(o.l).length));
+  if (inp.row2 || (inp.opts.length === 2 && longest <= 34)) return 'row-2';
+  if (inp.opts.length >= 4 && longest <= 24) return 'row-2';
+  return '';
+}
 function renderInputs() {
   const calc = currentCalc, entry = currentEntry, state = entry.state;
   const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.fk : null;
   const el = document.getElementById('calcInputs');
-  el.innerHTML = visibleInputs(calc, state).map(inp => {
+  const vis = visibleInputs(calc, state);
+  const chks = vis.filter(i => i.t === 'chk');
+  const reviewed = entry.chkReviewed || chks.some(i => entry.touched.includes(i.k)) || chks.some(i => state[i.k]);
+  const numKeys = vis.filter(i => i.t === 'num').map(i => i.k);
+  let chkHeadDone = false;
+  el.innerHTML = vis.map(inp => {
+    /* Nút rà soát đứng ngay trên danh sách ô tích, không ở cuối nữa.
+       Điểm 0 vẫn phải là một quyết định, nhưng quyết định đó không nên
+       bắt người dùng cuộn qua mười sáu ô rồi mới được nói ra. */
+    let head = '';
+    if (inp.t === 'chk' && !chkHeadDone) {
+      chkHeadDone = true;
+      head = reviewed ? ''
+        : `<button type="button" class="chk-review-btn" id="chkReviewBtn" onclick="reviewCheckboxes()">✓ Không có tiêu chí nào trong danh sách dưới đây</button>`;
+    }
     if (inp.t === 'num') {
       const mode = entry.unitModes[inp.k] || 'si';
       const v = state[inp.k];
@@ -420,11 +476,14 @@ function renderInputs() {
       const unit = inp.ut
         ? `<button type="button" class="unit-btn" data-fk="unit-${inp.k}" onclick="toggleUnit('${inp.k}')" aria-label="Đổi đơn vị">${mode === 'si' ? inp.ut.si : inp.ut.cv} ⇄</button>`
         : `<span class="unit-static">${esc(inp.u || '')}</span>`;
+      const last = numKeys[numKeys.length - 1] === inp.k;
       return `<div class="input-card" id="card-${inp.k}">
         <div class="input-head"><div><label class="lbl-vi" for="in-${inp.k}">${esc(inp.vi)}</label>${inp.en ? `<span class="lbl-en">${esc(inp.en)}</span>` : ''}</div>${inputBadges(calc, inp)}</div>
         <div class="num-row">
           <input id="in-${inp.k}" class="num-input" type="text" inputmode="decimal" autocomplete="off" placeholder="—"
-            value="${esc(shown)}" oninput="onNum('${inp.k}', this.value)" />
+            enterkeyhint="${last ? 'done' : 'next'}" data-field="${inp.k}"
+            value="${esc(shown)}" oninput="onNum('${inp.k}', this.value)"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();focusNextField('${inp.k}')}" />
           ${unit}
         </div>
         ${inp.hint ? `<div class="field-hint">${esc(inp.hint)}</div>` : ''}
@@ -433,32 +492,25 @@ function renderInputs() {
     }
     if (inp.t === 'chk') {
       const on = !!state[inp.k];
-      return `<button type="button" class="chk-card ${on ? 'checked' : ''}" data-fk="chk-${inp.k}" aria-pressed="${on}" onclick="onToggleChk('${inp.k}')">
+      return head + `<button type="button" class="chk-card ${on ? 'checked' : ''}" id="card-${inp.k}" data-fk="chk-${inp.k}" aria-pressed="${on}" onclick="onToggleChk('${inp.k}')">
         <div class="chk-box">${on ? '✓' : ''}</div>
         <div class="chk-text"><span class="lbl-vi">${esc(inp.vi)}</span>${inp.en ? `<span class="lbl-en">${esc(inp.en)}</span>` : ''}</div>
         ${inp.pts ? `<span class="pts-pill">${esc(inp.pts)}</span>` : ''}
       </button>`;
     }
-    if (inp.t === 'radio') {
+    /* Mọi lựa chọn đều là nút chạm thẳng, kể cả những ô logic còn gọi là
+       select. Danh sách thả xuống của hệ điều hành tốn ba chạm và giấu mất
+       các mức còn lại đúng lúc người dùng cần so chúng với nhau. */
+    if (inp.t === 'radio' || inp.t === 'select') {
       return `<div class="input-card" id="card-${inp.k}">
         <div class="input-head"><div><span class="lbl-vi">${esc(inp.vi)}</span>${inp.en ? `<span class="lbl-en">${esc(inp.en)}</span>` : ''}</div>${inputBadges(calc, inp)}</div>
-        <div class="radio-stack ${inp.row2 ? 'row-2' : ''}" role="group" aria-label="${esc(inp.vi)}">
+        <div class="radio-stack ${optGridClass(inp)}" role="group" aria-label="${esc(inp.vi)}">
           ${inp.opts.map(o => {
             const sel = state[inp.k] !== undefined && String(state[inp.k]) === String(o.v);
             return `<button type="button" class="radio-btn ${sel ? 'selected' : ''}" data-fk="r-${inp.k}-${esc(o.v)}" aria-pressed="${sel}" onclick="onField('${inp.k}','${esc(o.v)}')"><span>${esc(o.l)}</span>${sel ? '<span aria-hidden="true">✓</span>' : ''}</button>`;
           }).join('')}
         </div>
         ${inp.hint ? `<div class="field-hint">${esc(inp.hint)}</div>` : ''}
-        <div class="field-error hidden" id="err-${inp.k}" role="alert"></div>
-      </div>`;
-    }
-    if (inp.t === 'select') {
-      return `<div class="input-card" id="card-${inp.k}">
-        <div class="input-head"><div><label class="lbl-vi" for="in-${inp.k}">${esc(inp.vi)}</label>${inp.en ? `<span class="lbl-en">${esc(inp.en)}</span>` : ''}</div>${inputBadges(calc, inp)}</div>
-        <select id="in-${inp.k}" class="select-input" data-fk="s-${inp.k}" onchange="onField('${inp.k}', this.value)">
-          <option value="" ${state[inp.k] === undefined ? 'selected' : ''}>— Chọn —</option>
-          ${inp.opts.map(o => `<option value="${esc(o.v)}" ${state[inp.k] !== undefined && String(state[inp.k]) === String(o.v) ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}
-        </select>
         <div class="field-error hidden" id="err-${inp.k}" role="alert"></div>
       </div>`;
     }
@@ -474,18 +526,53 @@ function renderInputs() {
     }
     return '';
   }).join('');
-
-  // Nút rà soát ô tích: điểm 0 phải là một quyết định, không phải mặc định
-  const chks = visibleInputs(calc, state).filter(i => i.t === 'chk');
-  const reviewed = entry.chkReviewed || chks.some(i => entry.touched.includes(i.k)) || chks.some(i => state[i.k]);
-  document.getElementById('chkReviewBox').innerHTML = !chks.length ? ''
-    : reviewed ? '<p class="chk-reviewed-note">Đã rà soát các tiêu chí dạng ô tích.</p>'
-    : `<button type="button" class="chk-review-btn" onclick="reviewCheckboxes()">✓ Đã rà soát — không có tiêu chí nào ở trên</button>`;
-
+  document.getElementById('chkReviewBox').innerHTML =
+    chks.length && reviewed ? '<p class="chk-reviewed-note">Đã rà soát các tiêu chí dạng ô tích.</p>' : '';
   if (focused) {
     const again = el.querySelector(`[data-fk="${CSS.escape(focused)}"]`);
-    if (again && document.activeElement === document.body) again.focus();
+    if (again && document.activeElement === document.body) again.focus({ preventScroll: true });
   }
+}
+
+/* Enter trong ô số đi tới ô số còn trống kế tiếp, hoặc đóng bàn phím và
+   đưa kết quả lên nếu không còn ô nào. Gõ một thang toàn số như MELD vì
+   thế không cần chạm lại vào màn hình lần nào. */
+function goToField(k, focus) {
+  const card = document.getElementById('card-' + k) || document.getElementById(k);
+  if (!card) return false;
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+  if (focus !== false) {
+    const inp = document.getElementById('in-' + k);
+    if (inp) setTimeout(() => inp.focus({ preventScroll: true }), 250);
+  }
+  return true;
+}
+function focusNextField(k) {
+  const vis = visibleInputs(currentCalc, currentEntry.state);
+  const i = vis.findIndex(x => x.k === k);
+  const after = vis.slice(i + 1).concat(vis.slice(0, i));
+  const next = after.find(x => x.t === 'num' && currentEntry.state[x.k] == null && !x.opt)
+    || after.find(x => x.t === 'num' && currentEntry.state[x.k] == null);
+  if (next) { goToField(next.k); return; }
+  if (document.activeElement) document.activeElement.blur();
+  if (lastEvaluation && lastEvaluation.result) scrollToResult();
+  else goToFirstProblem();
+}
+/* Một chạm từ thanh dưới tới đúng ô đang chặn kết quả, thay vì cuộn đi tìm
+   dòng chữ đỏ. */
+function goToFirstProblem() {
+  const v = lastEvaluation && lastEvaluation.validation;
+  if (!v) return;
+  if (v.errors.length) { goToField(v.errors[0].k); return; }
+  const m = v.missing[0];
+  if (!m) { scrollToResult(); return; }
+  if (m.k === '_chk') {
+    const b = document.getElementById('chkReviewBtn');
+    if (b) { b.scrollIntoView({ behavior: 'smooth', block: 'center' }); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); }
+    return;
+  }
+  goToField(String(m.k).split('|')[0]);
 }
 
 function reviewCheckboxes() {
@@ -530,6 +617,46 @@ function onSlider(k, v) {
   entry.state[k] = v; renderInputs(); updateResult();
 }
 
+/* ---------------- Diễn giải và chiến lược sau điểm ------------------------
+   Nội dung nằm ở js/chien-luoc/<nhóm>.js và đăng ký vào CHIEN_LUOC (xem
+   docs/luoc-do-chien-luoc.md). App nạp năm nhóm; file thiếu chỉ nghĩa là thang đó chưa có phần chiến lược, chứ
+   không phải lỗi, nên màn kết quả lùi về phiên giải của logic.js. Nạp
+   chạy nền sau khi trang chủ đã hiện, và kết quả đang mở tự vẽ lại khi
+   nội dung tới. Thêm nhóm mới thì thêm tên file vào đây và vào OPTIONAL
+   trong sw.js. */
+const CHIEN_LUOC_FILES = ['tim-cap', 'tim-man', 'ho-hap-noi-tiet', 'than-hoi-suc', 'dot-quy'];
+let chienLuocPromise = null;
+function loadChienLuoc() {
+  if (chienLuocPromise) return chienLuocPromise;
+  chienLuocPromise = Promise.all(CHIEN_LUOC_FILES.map(name => new Promise(done => {
+    const sc = document.createElement('script');
+    sc.src = 'js/chien-luoc/' + name + '.js';
+    sc.onload = sc.onerror = () => done();
+    document.head.appendChild(sc);
+  }))).then(() => {
+    if (lastView === 'calc' && currentCalc && lastEvaluation && lastEvaluation.result) updateResult();
+  });
+  return chienLuocPromise;
+}
+/* Hàm chiến lược được phép trả null, thiếu trường hoặc ném lỗi; giao diện
+   chỉ hiện phần thật sự có chữ. Mục trống thì ẩn hẳn. */
+function strategyFor(calc, state, r) {
+  try {
+    const fn = (typeof CHIEN_LUOC !== 'undefined') && CHIEN_LUOC[calc.id];
+    if (!fn) return null;
+    const st = fn(state, r);
+    if (!st || typeof st !== 'object') return null;
+    const list = x => (Array.isArray(x) ? x : x ? [x] : []).map(String).filter(y => y.trim());
+    const out = { nghia: String(st.nghia || '').trim(), khong: String(st.khong || '').trim(),
+      ngay: list(st.ngay), tiep: list(st.tiep), moc: String(st.moc || '').trim(),
+      loaiTru: list(st.loaiTru), nguon: String(st.nguon || '').trim() };
+    return (out.nghia || out.ngay.length) ? out : null;
+  } catch (e) { return null; }
+}
+const bullets = (items, cls) => items.length
+  ? `<ul class="${cls || 'strat-list'}">${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+
+
 function updateResult() {
   const calc = currentCalc, entry = currentEntry;
   const out = evaluateCalc(calc, entry.state, { unitModes: entry.unitModes, touched: entry.touched, chkReviewed: entry.chkReviewed });
@@ -553,7 +680,7 @@ function updateResult() {
 
   const prog = document.getElementById('calcProgress');
   const pct = v.progress.total ? Math.round(100 * v.progress.done / v.progress.total) : 100;
-  prog.innerHTML = `Đã nhập ${v.progress.done}/${v.progress.total} mục bắt buộc
+  prog.innerHTML = `<span>${v.progress.done}/${v.progress.total}</span>
     <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>`;
 
   const card = document.getElementById('resultCard');
@@ -573,17 +700,19 @@ function updateResult() {
       bbVal.className = 'bb-val val-very-high'; bbVal.textContent = '—';
       bbUnit.textContent = apply ? 'ngoài khoảng áp dụng' : 'kiểm tra lại số liệu';
       bbBadge.className = 'bb-badge badge-very-high'; bbBadge.textContent = errors[0] ? errors[0].msg : '';
+      setBottomActions(`<button class="bb-btn" onclick="goToFirstProblem()">Tới ô cần sửa</button>`);
     } else {
       card.className = 'result-card is-missing';
       card.innerHTML = `
         <div class="res-top"><span class="res-label">Chưa đủ dữ liệu</span><span class="risk-badge badge-info">${v.progress.done}/${v.progress.total}</span></div>
         <div class="res-val-row"><div class="res-val" style="font-size:26px;color:var(--text-muted);">Còn thiếu ${v.missing.length} mục</div></div>
-        <ul class="missing-list">${v.missing.map(m => `<li>${esc(m.vi)}</li>`).join('')}</ul>
+        <div class="missing-chips">${v.missing.map(m => `<button type="button" class="missing-chip" onclick="goToMissing('${esc(m.k)}')">${esc(m.vi)} ↓</button>`).join('')}</div>
         <p class="res-en" style="margin-top:10px;">App không điền số mặc định, nên không có kết quả nào hiện ra trước khi bạn nhập đủ của người bệnh này.</p>`;
       bbVal.className = 'bb-val'; bbVal.textContent = `${v.progress.done}/${v.progress.total}`;
       bbUnit.textContent = 'mục bắt buộc';
       bbBadge.className = 'bb-badge badge-info';
       bbBadge.textContent = 'Còn thiếu: ' + v.missing.map(m => m.vi).join('; ');
+      setBottomActions(`<button class="bb-btn" onclick="goToFirstProblem()">Mục còn thiếu ↓</button>`);
     }
     renderBundleNav();
     return;
@@ -591,36 +720,104 @@ function updateResult() {
 
   const lv = r.lv || 'info';
   const parts = resultParts(calc, entry.state, r);
+  const st = strategyFor(calc, entry.state, r);
+  lastStrategy = st;
+  /* Lớp đầu là toàn bộ thứ ca gấp cần: con số, một câu nghĩa, việc làm
+     ngay, mốc thời gian và điều phải kiểm trước khi làm. Cảnh báo an toàn
+     không bao giờ bị gấp lại. Phần còn lại mở ra khi có thời gian đọc. */
   card.className = `result-card risk-${lv}`;
   card.innerHTML = `
-    <div class="res-top"><span class="res-label">Kết quả &amp; phiên giải</span>
+    <div class="res-top"><span class="res-label">${esc(calc.short)}</span>
       ${r.bVi ? `<span class="risk-badge badge-${lv}">${esc(r.bVi)}</span>` : ''}</div>
     <div class="res-val-row"><div class="res-val val-${lv}">${esc(String(r.val))}</div>
       <div class="res-unit">${esc(r.unit || '')}</div></div>
-    <p class="res-vi">${esc(r.vi || '')}</p>
-    ${r.en ? `<p class="res-en">${esc(r.en)}</p>` : ''}
-    ${r.extra ? `<div class="res-extra">${r.extra}</div>` : ''}
+    <p class="res-meaning">${esc((st && st.nghia) || r.vi || '')}</p>
     ${(r.warnings || []).map(w => `<div class="result-warning">⚠ ${esc(w)}</div>`).join('')}
-    ${parts.length ? `<details class="info-details"><summary>Điểm thành phần (${parts.length} mục)</summary>
-      <table class="parts-table">${parts.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table></details>` : ''}
+    ${st && st.ngay.length ? `<h3 class="strat-h">Làm ngay</h3>${bullets(st.ngay, 'strat-list strat-now')}` : ''}
+    ${st && st.moc ? `<div class="strat-clock"><span aria-hidden="true">⏱</span><span>${esc(st.moc)}</span></div>` : ''}
+    ${st && st.loaiTru.length ? `<div class="strat-check"><h3 class="strat-h">Kiểm trước khi làm</h3>${bullets(st.loaiTru)}</div>` : ''}
     <div class="result-actions">
-      <button class="copy-btn" onclick="copyCurrentResult()">📋 Sao chép cho hồ sơ (đủ thông số)</button>
-      <button class="secondary-btn" onclick="printCurrentResult()">🖨 In / lưu PDF</button>
-    </div>`;
+      <button class="copy-btn" onclick="copyShortResult()">📋 Chép ngắn cho hồ sơ</button>
+      <button class="secondary-btn" onclick="copyCurrentResult()">Chép đầy đủ</button>
+      <button class="secondary-btn" onclick="printCurrentResult()">🖨 In / PDF</button>
+    </div>
+    ${st && st.tiep.length ? `<details class="info-details strat-more"><summary>Tiếp theo: xét nghiệm, hội chẩn, chuyển tuyến</summary>${bullets(st.tiep)}</details>` : ''}
+    ${st && st.khong ? `<details class="info-details strat-more"><summary>Con số này không nói được điều gì</summary><p>${esc(st.khong)}</p></details>` : ''}
+    ${(st && r.vi) || r.en || r.extra ? `<details class="info-details strat-more"><summary>Phiên giải đầy đủ của thang</summary>
+      ${st && r.vi ? `<p>${esc(r.vi)}</p>` : ''}
+      ${r.en ? `<p class="res-en">${esc(r.en)}</p>` : ''}
+      ${r.extra ? `<div class="res-extra">${r.extra}</div>` : ''}</details>` : ''}
+    ${parts.length ? `<details class="info-details strat-more"><summary>Điểm thành phần (${parts.length} mục)</summary>
+      <table class="parts-table">${parts.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table></details>` : ''}
+    <p class="res-source">${esc((st && st.nguon) || calc.guide)}</p>`;
   bbVal.className = `bb-val val-${lv}`; bbVal.textContent = r.val;
   bbUnit.textContent = r.unit || '';
   bbBadge.className = `bb-badge badge-${lv}`; bbBadge.textContent = r.bVi || '';
+  setBottomActions(`<button class="bb-btn bb-btn-ghost" onclick="copyShortResult()">Chép</button>
+    <button class="bb-btn" onclick="scrollToResult()">${st && st.ngay.length ? 'Việc làm ngay ↓' : 'Kết quả ↓'}</button>`);
   renderBundleNav();
 }
 
 /* ---------------- Hồ sơ và bản in ----------------------------------- */
+function setBottomActions(html) {
+  const el = document.getElementById('bbActions');
+  if (el) el.innerHTML = html;
+}
+function goToMissing(k) {
+  if (k === '_chk') {
+    const b = document.getElementById('chkReviewBtn');
+    if (b) { b.scrollIntoView({ behavior: 'smooth', block: 'center' }); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); }
+    return;
+  }
+  goToField(String(k).split('|')[0]);
+}
+
+/* Bản ngắn là một đoạn dán thẳng vào diễn biến: thang, con số, nghĩa và
+   việc làm ngay. Bản đầy đủ giữ mọi thông số đã nhập để người đọc sau kiểm
+   lại được, cộng toàn bộ phần chiến lược. */
+function shortEmrText() {
+  if (!currentCalc || !lastEvaluation || !lastEvaluation.result) return null;
+  const r = lastEvaluation.result, st = lastStrategy;
+  const head = `${currentCalc.short}: ${r.val}${r.unit ? ' ' + r.unit : ''}${r.bVi ? ' (' + r.bVi + ')' : ''}.`;
+  const bits = [head, (st && st.nghia) || r.vi || ''];
+  if (st && st.ngay.length) bits.push('Làm ngay: ' + st.ngay.join(' '));
+  if (st && st.moc) bits.push('Mốc: ' + st.moc);
+  (r.warnings || []).forEach(w => bits.push('Cảnh báo: ' + w));
+  bits.push(`(MedScore VN ${APP_VERSION}; nguồn: ${(st && st.nguon) || currentCalc.guide}.)`);
+  return bits.filter(Boolean).join(' ');
+}
+function strategyText(st) {
+  if (!st) return '';
+  const sec = (h, items) => items && items.length ? `\n${h}:\n` + items.map(x => '- ' + x).join('\n') : '';
+  return '\n' + [
+    st.nghia ? `\nÝ nghĩa ở người bệnh này: ${st.nghia}` : '',
+    sec('Làm ngay', st.ngay),
+    st.moc ? `\nMốc thời gian: ${st.moc}` : '',
+    sec('Kiểm trước khi làm', st.loaiTru),
+    sec('Tiếp theo', st.tiep),
+    st.khong ? `\nGiới hạn của con số: ${st.khong}` : '',
+    st.nguon ? `\nNguồn chiến lược: ${st.nguon}` : ''
+  ].filter(Boolean).join('\n');
+}
+function copyShortResult() {
+  const t = shortEmrText();
+  if (t) copyText(t, 'Đã chép bản ngắn một đoạn');
+}
+
 function currentEmrText() {
   if (!currentCalc || !lastEvaluation || !lastEvaluation.result) return null;
   const entry = currentEntry;
-  return buildEmrText(currentCalc, entry.state, lastEvaluation.result, { unitModes: entry.unitModes });
+  return buildEmrText(currentCalc, entry.state, lastEvaluation.result, { unitModes: entry.unitModes })
+    + strategyText(lastStrategy)
+    + `\nMedScore VN ${APP_VERSION} (${APP_DATE}).`;
 }
 function copyText(text, okMsg) {
   const done = () => showToast(okMsg || 'Đã sao chép');
+  /* Trong APK, clipboard của WebView tùy hãng máy; vỏ Android chép hộ
+     bằng ClipboardManager thì chắc chắn. Ngoài APK cầu này không tồn tại. */
+  if (window.MedScoreNative && window.MedScoreNative.copy) {
+    try { if (window.MedScoreNative.copy(text)) { done(); return; } } catch (e) {}
+  }
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(done).catch(() => legacyCopy(text, done));
   } else legacyCopy(text, done);
@@ -647,11 +844,16 @@ function printText(title, text) {
     <p class="print-sub">MedScore VN — công cụ hỗ trợ quyết định lâm sàng</p>
     <pre>${esc(text)}</pre>
     <p class="print-foot">Bản in không chứa tên người bệnh. Bác sĩ đối chiếu kết quả với bệnh cảnh cụ thể trước khi quyết định.</p>`;
+  /* window.print() trong WebView Android không làm gì cả; vỏ APK mở hộp
+     in của hệ thống (in hoặc lưu PDF) bằng chính trang này. */
+  if (window.MedScoreNative && window.MedScoreNative.printPage) {
+    try { if (window.MedScoreNative.printPage('MedScore VN — ' + title)) return; } catch (e) {}
+  }
   window.print();
 }
 
 /* ---------------- Học tập ---------------------------------------------------
-   Thư viện học, bài học của từng thang và mười một chuỗi quyết định.
+   Thư viện học, bài học của từng thang và các chuỗi quyết định.
    Nội dung (js/learn.js, khoảng 375 KB) được tải lười ở lần đầu người dùng
    mở phần học, vì nó lớn hơn toàn bộ phần tính cộng lại mà việc tính nhanh
    thì không được chậm đi chút nào. Service worker vẫn cache nó từ lúc cài,
@@ -673,11 +875,19 @@ function loadLearn() {
 
 /* Chữ thuần trước, liên kết sau: escape toàn bộ văn bản rồi mới thay
    [[id|nhãn]] bằng liên kết tới bài học của thang đó. Nhãn đã escape sẵn,
-   còn id bị giới hạn trong biểu thức chính quy và phải là thang có thật,
-   không thì giữ nguyên nhãn dạng chữ. */
+   còn id bị giới hạn trong biểu thức chính quy và phải là thang có thật.
+   Thang ngoài 42 thang (SOFA, CAAT, NIHSS, KFRE…) vẫn đáng nhắc trong bài
+   học để so sánh, nhưng lần đầu nó xuất hiện trong một đoạn, app ghi thẳng
+   "(ngoài app)" — chữ thường không liên kết là dấu hiệu quá mờ, và bác sĩ
+   không nên phải đi tìm một thang không tồn tại ở đây. */
 function richText(s) {
-  return esc(s).replace(/\[\[([a-z0-9_]+)\|([^\]]+)\]\]/g, (m, id, label) =>
-    CALCULATORS.some(c => c.id === id) ? `<a class="xref" href="#/learn/${id}">${label}</a>` : label);
+  const seenOutside = new Set();
+  return esc(s).replace(/\[\[([a-z0-9_]+)\|([^\]]+)\]\]/g, (m, id, label) => {
+    if (CALCULATORS.some(c => c.id === id)) return `<a class="xref" href="#/learn/${id}">${label}</a>`;
+    if (seenOutside.has(id)) return label;
+    seenOutside.add(id);
+    return `${label} (ngoài app)`;
+  });
 }
 const paras = s => `<p>${richText(s)}</p>`;
 
@@ -750,7 +960,7 @@ function renderLibrary() {
   }).join('');
   showLearnShell('Thư viện học', 'Chuỗi quyết định và bài học của từng thang', `
     <div class="learn-wrap learn-wrap-wide">
-      <p class="learn-lead-small">Thang điểm hiếm khi đứng một mình. Mười một chuỗi dưới đây sắp xếp các thang theo đúng thứ tự câu hỏi nảy ra, chỉ rõ chỗ chúng dùng chung biến số nên không phải bằng chứng độc lập, và những mảnh app không có. Bài học của từng thang nằm phía sau.</p>
+      <p class="learn-lead-small">Thang điểm hiếm khi đứng một mình. ${CHAINS.length} chuỗi dưới đây sắp xếp các thang theo đúng thứ tự câu hỏi nảy ra, chỉ rõ chỗ chúng dùng chung biến số nên không phải bằng chứng độc lập, và những mảnh app không có. Bài học của từng thang nằm phía sau.</p>
       <h2 class="learn-h2">Chuỗi quyết định lâm sàng</h2>
       <div class="chain-rows">${CHAINS.map(chainRow).join('')}</div>
       <h2 class="learn-h2">Bài học theo chuyên khoa</h2>
@@ -853,7 +1063,7 @@ function renderChain(ch) {
     <h3 class="learn-h3">Nguồn</h3>
     <ol class="ref-list">${ch.refs.map(r => `<li>${richText(r)}</li>`).join('')}</ol>
     <details class="learn-samespec">
-      <summary>Mười chuỗi còn lại</summary>
+      <summary>Các chuỗi còn lại</summary>
       <div class="chain-rows">${others.map(chainRow).join('')}</div>
     </details>
   </article>`);
@@ -864,12 +1074,12 @@ function renderChain(ch) {
    riêng, nên nút quay lại của trình duyệt làm việc đúng và bạn chia sẻ
    được đường dẫn thẳng tới một tab. Bản cũ không có địa chỉ nào cả, bấm
    quay lại là rời khỏi app.
-     #/tab/neuro            một tab chuyên khoa (hoặc #/tab/fav cho Yêu thích)
-     #/calc/nihss           một thang điểm
-     #/bundle/stroke        một gói tình huống
-     #/bundle/stroke/nihss  thang điểm trong gói đó
+     #/tab/acute            một tab chuyên khoa (hoặc #/tab/fav cho Yêu thích)
+     #/calc/gcs           một thang điểm
+     #/bundle/dotquy       một gói tình huống
+     #/bundle/dotquy/gcs  thang điểm trong gói đó
      #/learn                thư viện học
-     #/learn/nihss          bài học của một thang
+     #/learn/gcs          bài học của một thang
      #/chain/rung-nhi       một chuỗi quyết định */
 function go(hash) {
   if (location.hash === hash) route();
@@ -1000,6 +1210,24 @@ function route() {
   renderHome();
 }
 
+
+/* Chế độ đêm cho ca trực: theo máy lúc chưa chọn, nhớ lựa chọn sau đó. */
+function toggleTheme() {
+  const dark = document.documentElement.dataset.theme !== 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch (e) {}
+  syncThemeBtn();
+}
+function syncThemeBtn() {
+  const b = document.getElementById('themeBtn');
+  if (!b) return;
+  const dark = document.documentElement.dataset.theme === 'dark';
+  b.setAttribute('aria-label', dark ? 'Tắt chế độ đêm' : 'Bật chế độ đêm cho ca trực');
+  b.setAttribute('aria-pressed', dark);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = dark ? '#0b1220' : '#06384a';
+}
+
 function init() {
   LEGACY_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
   favs = loadJSON(FAVS_KEY, []);
@@ -1007,18 +1235,21 @@ function init() {
   favs = favs.filter(id => CALCULATORS.some(c => c.id === id));
   activeFilter = defaultView();
   pendingHomeScroll = 'top';
+  syncThemeBtn();
+  loadChienLuoc();
 
   const specs = Object.keys(SPEC_META).map(k => SPEC_META[k].label.toLowerCase()).join(', ');
   document.getElementById('brandSub').textContent = `${CALCULATORS.length} thang điểm • Anh – Việt`;
   document.getElementById('homeDisclaimer').innerHTML =
     `<strong>MedScore VN</strong> — ${CALCULATORS.length} thang điểm và chỉ số (${esc(specs)}), mỗi thang ghi rõ khi nào dùng, giới hạn, cách tính và nguồn gốc. ` +
-    'App chạy offline, không điền số mặc định, không ngoại suy ngoài khoảng áp dụng, và không tự ra chỉ định điều trị. ' +
+    `Bản ${APP_VERSION} · ${APP_DATE} · ${CALCULATORS.length} thang. App chạy offline, không điền số mặc định, không ngoại suy ngoài khoảng áp dụng, và không tự ra chỉ định điều trị. ` +
     'App không lưu dữ liệu người bệnh: mỗi thang mở ra là trống, chỉ danh sách yêu thích và tab dùng lần trước nằm trên máy này. ' +
     'Kết quả hỗ trợ quyết định lâm sàng; bác sĩ đối chiếu với bệnh cảnh cụ thể và quy trình của cơ sở.';
   document.title = `MedScore VN — ${CALCULATORS.length} thang điểm lâm sàng`;
+  document.getElementById('versionTag').textContent = `v${APP_VERSION} · SI mặc định`;
 
   const searchInput = document.getElementById('searchInput');
-  searchInput.placeholder = `Tìm trong cả ${CALCULATORS.length} thang: NIHSS, eGFR, khí máu...`;
+  searchInput.placeholder = `Tìm cả ${CALCULATORS.length} thang: gcs, curb65, meld, xơ gan...`;
   searchInput.addEventListener('input', e => {
     searchQuery = e.target.value;
     document.getElementById('clearSearchBtn').classList.toggle('hidden', !searchQuery);
@@ -1031,12 +1262,20 @@ function init() {
   });
   searchInput.addEventListener('keydown', e => {
     if (e.key === 'Escape') { e.preventDefault(); closeSearch(); }
+    /* Enter mở kết quả xếp hạng cao nhất, nên gõ "gcs" rồi Enter là vào
+       thẳng thang, không cần rời bàn phím đi tìm hàng. */
+    if (e.key === 'Enter' && searchResults.length) {
+      e.preventDefault();
+      homeScroll = window.scrollY;
+      openCalculator(searchResults[0].id);
+    }
   });
-  /* "/" mở tìm kiếm trên máy tính, nhưng chỉ ở trang chủ và chỉ khi người
+  searchInput.addEventListener('focus', () => { if (preSearchScroll == null) preSearchScroll = window.scrollY; });
+  /* "/" đưa con trỏ vào ô tìm trên máy tính, nhưng chỉ ở trang chủ và chỉ khi người
      dùng không đang gõ vào đâu cả — trong màn hình tính phím này thuộc về
      ô nhập của thang điểm. */
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && searchOpen && lastView === 'home') { closeSearch(); return; }
+    if (e.key === 'Escape' && searchQuery && lastView === 'home') { closeSearch(); return; }
     if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target;
     if (lastView !== 'home' || !t || t.isContentEditable ||
@@ -1067,7 +1306,24 @@ document.addEventListener('DOMContentLoaded', () => {
       deferredInstallPrompt = null; b.classList.add('hidden');
     } else showToast('Mở menu trình duyệt (⋮ / Chia sẻ) → Thêm vào màn hình chính để cài app');
   });
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js').catch(() => { /* mở bằng file:// thì không có SW, app vẫn chạy */ });
+  /* Trong APK (native=android) mọi file đã nằm sẵn trong máy, service
+     worker chỉ có thể giữ bản cũ qua lần cài đè nên không đăng ký. */
+  const inNativeApp = new URLSearchParams(location.search).has('native');
+  if (!inNativeApp && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      /* Bản mới không tự tải lại trang, vì người dùng có thể đang nhập dở
+         một thang và app cố ý không lưu số liệu. Nó báo một dòng và để
+         bác sĩ chọn thời điểm. */
+      const offer = () => document.getElementById('updateBar').classList.remove('hidden');
+      if (reg.waiting && navigator.serviceWorker.controller) offer();
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        if (!w) return;
+        w.addEventListener('statechange', () => {
+          if (w.state === 'installed' && navigator.serviceWorker.controller) offer();
+        });
+      });
+      setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+    }).catch(() => { /* mở bằng file:// thì không có SW, app vẫn chạy */ });
   }
 });

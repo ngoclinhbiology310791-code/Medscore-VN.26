@@ -1,54 +1,19 @@
 /* ============================================================================
    MedScore VN — NỘI DUNG HỌC TẬP (js/learn.js)
 
-   File này được tải lười: js/app.js chỉ nạp nó khi người dùng lần đầu mở
-   thư viện học, một bài học hay một chuỗi quyết định, nên nó không làm
-   chậm việc mở app để tính nhanh. Service worker vẫn đưa nó vào cache
-   CORE lúc cài, vì vậy phần học dùng được offline như phần tính.
+   Tải lười khi người dùng lần đầu mở phần học, nên nó không làm chậm việc
+   tính nhanh; service worker vẫn cache nó để đọc offline.
 
-   Hai cấu trúc dữ liệu:
+   LEARN có bài của đúng 42 thang trong CALCULATORS, cùng thứ tự. CHAINS là
+   bảy chuỗi quyết định còn khớp với danh sách đó. Các chuỗi đột quỵ, xuất
+   huyết não, COPD duy trì và toan kiềm của bản 58 thang đã bị bỏ hẳn thay
+   vì giữ lại một chuỗi mà thang trung tâm không còn trong app. Bước có
+   calc là null nghĩa là mảnh đó nằm ngoài app, và đó là cố ý.
 
-   1. LEARN — bài học của đủ 58 thang, khóa là id của thang trong
-      CALCULATORS (js/logic.js), xếp cùng thứ tự với mảng đó. Mỗi bài đi
-      theo một khung cố định để người đọc không phải học lại cách đọc ở
-      mỗi thang:
-        essence   thang này thật ra đo gì, trong một đoạn ngắn
-        origin    ra đời từ đâu, đoàn hệ nào, và điều đó giới hạn nó ra sao
-        role      quyết định nó gánh được, và quyết định nó không gánh được
-        reading   cách đọc con số, ngưỡng và khoảng nhiễu quanh ngưỡng
-        compare   so với thang gần nhất trong app
-        together  nó đứng ở đâu trong chuỗi quyết định, dùng chung biến
-                  với thang nào, khi bất đồng thì nghĩ thế nào
-        pitfalls  danh sách chỗ hay sai
-        example   một ví dụ có số thật, đã kiểm tra tay hoặc bằng chính
-                  logic của app
-        refs      nguồn gốc, viết đầy đủ để tra được
-
-   2. CHAINS — mười một chuỗi quyết định lâm sàng. Mỗi chuỗi sắp xếp các
-      thang theo đúng thứ tự câu hỏi nảy ra, kể cả những bước app không có:
-        id, title, question   câu hỏi lâm sàng mà chuỗi phục vụ
-        intro                 vì sao thứ tự này, và chỗ hay trộn lẫn
-        steps[]               { calc, label, asks, note }. calc là id thang
-                              trong app, hoặc null khi bước đó nằm ngoài
-                              app (điện tâm đồ, CT, lactate...). Bước null
-                              là cố ý: người đọc cần thấy app thiếu mảnh
-                              nào, chứ không phải tưởng chuỗi đã đủ.
-        shared                biến các thang dùng chung, nên chúng không
-                              phải bằng chứng độc lập
-        conflicts[]           { case, think }: bất đồng điển hình giữa hai
-                              thang và câu hỏi nên hỏi tiếp
-        missing[]             mảnh còn thiếu ngoài app
-        refs[]                nguồn
-
-   Văn bản là chữ thuần, không chứa HTML. Liên kết chéo tới bài học của một
-   thang khác viết dạng [[id|nhãn]] với id là thang có thật; js/app.js
-   escape HTML trước rồi mới thay các liên kết này. Muốn sửa nội dung thì
-   sửa thẳng tại đây: file này là bản ghép duy nhất mà app dùng, và thứ tự
-   bài trong LEARN chỉ để dễ tìm chứ không mang ý nghĩa nào khác.
-
-   Nội dung ở đây hỗ trợ học tập và phiên giải. Nó không tự ra chỉ định
-   điều trị, và vài bài nói thẳng chỗ app đang lệch so với hướng dẫn mới
-   hơn thay vì giấu đi.
+   Liên kết chéo [[id|nhãn]] chỉ thành liên kết khi id còn trong app; thang
+   ngoài danh sách hiện thành chữ thường kèm "(ngoài app)" ở lần nhắc đầu
+   của mỗi đoạn (xem richText trong app.js), không thành liên kết chết và
+   cũng không để người đọc tưởng app có nó.
    ============================================================================ */
 
 const LEARN = {
@@ -408,26 +373,6 @@ const LEARN = {
    "Asfar P và cs. High versus low blood-pressure target in patients with septic shock. N Engl J Med 2014;370:1583-1593."
   ]
  },
- "gold": {
-  "essence": "GOLD trong app là hai câu hỏi tách rời đặt cạnh nhau. GOLD 1–4 chỉ nói phổi tắc nghẽn đến mức nào trên hô hấp ký, còn nhóm A, B, E nói người bệnh đang khổ vì triệu chứng ra sao và có hay lên đợt cấp không. Hai trục này thường không đi cùng nhau, nên đừng gộp chúng thành một nhãn độ nặng.",
-  "origin": "Khung này ra đời vì FEV₁ dự báo triệu chứng và đợt cấp khá kém. GOLD 2023 gộp C và D thành E, và GOLD 2026 chính thức hạ ngưỡng E xuống chỉ một đợt cấp vừa hoặc nặng trong năm trước; A và B từ nay chỉ dành cho người không có đợt cấp nào. App theo ngưỡng 2026 này. Cần biết hai bất đồng đi kèm: hướng dẫn COPD của Bộ Y tế 2023 vẫn dùng ABCD của GOLD 2022, còn ERS/ATS chẩn đoán tắc nghẽn bằng giới hạn dưới bình thường (LLN) thay vì tỷ số cố định 0,7 — cùng một người có thể mang ba nhãn hợp lệ tùy văn bản bạn đang theo.",
-  "role": "Thang này dành cho lúc khởi trị, sau khi chẩn đoán COPD đã được xác nhận bằng FEV₁/FVC sau giãn phế quản dưới 0,7 trong bối cảnh phù hợp. Nó gợi ý điểm bắt đầu của thuốc hít duy trì, chứ không chẩn đoán COPD hay xử trí đợt cấp. Khi đã điều trị một thời gian, câu hỏi chuyển sang đáp ứng, thay vì chấm lại ABE như lúc đầu.",
-  "reading": "FEV₁ 49% và 51% dự đoán khác nhãn GOLD nhưng gần như cùng một người bệnh. ABE mong manh hơn nữa vì nó phụ thuộc trí nhớ về đợt cấp: đợt vừa là đợt phải dùng corticoid toàn thân và/hoặc kháng sinh, đợt nặng là đợt đến cấp cứu hoặc nhập viện, nên hãy hỏi theo đúng hai định nghĩa đó thay vì hỏi chung chung năm qua có nặng lên không. Khi mMRC và CAAT bất đồng về triệu chứng, app để CAAT quyết định và hiện cảnh báo; đó là lựa chọn thiết kế của app, dựa trên việc GOLD khuyến khích bộ câu hỏi toàn diện hơn một câu khó thở. ABE là phân nhóm khởi trị — đừng chấm lại ABE mỗi lần tái khám rồi đổi thuốc theo nhóm mới.",
-  "compare": "[[mmrc|mMRC]] chỉ hỏi khó thở khi gắng sức, trong khi [[cat|CAAT]] bắt thêm ho, đờm, giấc ngủ và năng lượng, nên hai thang hay cho kết quả khác nhau ở cùng một người. [[bode|BODE]] trả lời câu hỏi khác hẳn là tiên lượng sống còn dài hạn.",
-  "together": "Một quyết định khởi trị hoàn chỉnh bắt đầu ngoài app, với hô hấp ký đạt chuẩn và tiền sử phơi nhiễm, vì chưa xác nhận tắc nghẽn thì ABE chưa có nghĩa gì. Sau đó mới tới triệu chứng bằng [[cat|CAAT]] hoặc [[mmrc|mMRC]], cộng tiền sử đợt cấp 12 tháng mà không thang nào trong app tự kiểm chứng được. Bạch cầu ái toan máu, bệnh đồng mắc và khả năng dùng dụng cụ hít là những mảnh tiếp theo, nhất là khi cân nhắc corticoid hít. [[bode|BODE]] chỉ nên thêm khi cần bàn tiên lượng hoặc chuyển tuyến, và phải nhớ BODE đã chứa sẵn FEV₁ với mMRC, nên BODE cao không phải bằng chứng độc lập xác nhận GOLD xấu. Bất đồng hay gặp nhất là FEV₁ rất thấp mà người bệnh nói mình ổn, thường vì họ đã âm thầm bỏ bớt hoạt động, hoặc ngược lại tắc nghẽn nhẹ mà CAAT cao do suy tim, thiếu máu hay lo âu. Câu hỏi cần hỏi tiếp là người này thực sự làm được gì trong ngày và còn bệnh nào khác đang gây triệu chứng. App cũng không có hình ảnh phổi, oxy máu, tình trạng hút thuốc hay tiêm chủng, mà những thứ đó đổi kế hoạch không kém gì nhóm ABE.",
-  "pitfalls": [
-   "Dùng FEV₁ phần trăm dự đoán để chẩn đoán COPD khi chưa nhìn FEV₁/FVC sau giãn phế quản.",
-   "Đếm mọi đợt ho tăng lên là đợt cấp vừa, dù không cần điều trị bổ sung.",
-   "Chấm ABE ngay trong đợt cấp, lúc CAAT và mMRC đều đang phình lên.",
-   "Dùng ngưỡng E cũ (hai đợt vừa) trong khi GOLD 2026 chỉ cần một đợt vừa hoặc nặng; hoặc ngược lại, chép nhóm E vào hồ sơ theo Bộ Y tế 2023 vốn vẫn là ABCD."
-  ],
-  "example": "FEV₁ 62% dự đoán, mMRC 1, CAAT 8 và đúng một đợt cấp vừa (một đợt corticoid toàn thân) trong năm qua: GOLD 2026 cho GOLD 2, nhóm E, dù triệu chứng đang ít. Theo ngưỡng 2025 người này từng là nhóm A — đây là nhóm bệnh nhân đổi nhãn nhiều nhất trong đợt cập nhật này. Nếu bỏ đợt cấp đi, mMRC 1 và CAAT 8 cùng ít triệu chứng nên là A; còn mMRC 1 mà CAAT 14 thì hai thang bất đồng và app lấy CAAT, tức nhóm B kèm cảnh báo.",
-  "refs": [
-   "Global Initiative for Chronic Obstructive Lung Disease. GOLD Report 2026.",
-   "Bộ Y tế. Hướng dẫn chẩn đoán và điều trị bệnh phổi tắc nghẽn mạn tính, 2023 (ABCD theo GOLD 2022).",
-   "Agustí A và cs. Global Initiative for Chronic Obstructive Lung Disease 2023 Report. Eur Respir J 2023."
-  ]
- },
  "mmrc": {
   "essence": "mMRC đo đúng một thứ là khó thở đang chặn hoạt động hằng ngày đến đâu. Nó không đo tắc nghẽn đường thở, không đo ho hay đờm, và càng không nói phổi là thủ phạm. Người đau khớp có thể chấm cao, còn người đã quen sống chậm có thể chấm thấp dù bệnh phổi không nhẹ.",
   "origin": "Thang bắt nguồn từ cách phân độ khó thở của Fletcher đầu thập niên 1950 ở Anh, rồi được đổi số từ 1–5 thành 0–4. Bestall và cộng sự thẩm định nó năm 1999 trên 100 người COPD đi phục hồi chức năng, nhưng chỉ gồm những người khó thở từ mức trung bình trở lên. Trong nghiên cứu đó, độ khó thở đi cùng quãng đi bộ và chất lượng sống, còn FEV₁ thì không đi cùng độ khó thở.",
@@ -446,26 +391,6 @@ const LEARN = {
    "Bestall JC và cs. Usefulness of the Medical Research Council dyspnoea scale as a measure of disability in COPD. Thorax 1999.",
    "Fletcher CM. The clinical diagnosis of pulmonary emphysema; an experimental study. Proc R Soc Med 1952.",
    "Jones PW và cs. Comparisons of health status scores with MRC grades in COPD. Eur Respir J 2013."
-  ]
- },
- "cat": {
-  "essence": "CAAT — tên hiện nay của bộ câu hỏi trước đây gọi là CAT, vẫn tìm được bằng cả hai tên trong app — hỏi COPD đang lấy đi những gì, từ ho đờm đến giấc ngủ và sức lực. Nó đo gánh nặng cảm nhận được, không đo tắc nghẽn hay viêm, nên điểm cao là tín hiệu cần tìm nguyên nhân chứ không chứng minh phổi vừa nặng thêm.",
-  "origin": "Jones và cộng sự xây CAAT năm 2009 vì các bộ câu hỏi chất lượng sống cũ quá dài cho phòng khám thường. Từ 21 câu ứng viên, nhóm nghiên cứu rút còn tám câu qua ba nghiên cứu ở châu Âu và Hoa Kỳ với 1.503 người COPD. Trong nghiên cứu gốc, người đang đợt cấp chấm cao hơn người ổn định khoảng năm điểm. Quần thể ấy khác người bệnh Việt Nam về phơi nhiễm và cách diễn đạt triệu chứng, nên điểm từng câu đáng đọc kỹ.",
-  "role": "CAAT giúp xếp mức triệu chứng trong [[gold|GOLD]], mở cuộc trò chuyện về điều đang làm phiền người bệnh nhất, và theo dõi đáp ứng sau khi đổi điều trị hay phục hồi chức năng. Nó không chẩn đoán COPD và không nên một mình kích hoạt corticoid hít. Điểm từng mục thường hữu ích hơn tổng, vì mất ngủ và đờm nhiều dẫn tới hai cuộc trò chuyện khác nhau.",
-  "reading": "Dưới 10 là ảnh hưởng thấp, 10–20 trung bình, 21–30 cao và trên 30 rất cao theo cách app gắn nhãn. Nghiên cứu tiền cứu của Kon năm 2014 ước tính thay đổi hai điểm là mức nhỏ nhất có ý nghĩa lâm sàng, dù các cách tính khác cho con số cao hơn một chút. Chênh một điểm phần nhiều là nhiễu, còn xu hướng qua ba lần khám đáng tin hơn con số đơn lẻ.",
-  "compare": "[[mmrc|mMRC]] chỉ bắt khó thở gắng sức nên hay đánh giá thấp người nhiều ho đờm hoặc mất ngủ. Hai ngưỡng CAAT từ 10 và mMRC từ 2 không tương đương thật sự. [[bode|BODE]] không chứa CAAT, nên BODE nói về sống còn còn CAAT nói về đời sống hiện tại.",
-  "together": "Trong COPD ổn định, CAAT đi cùng hô hấp ký và tiền sử đợt cấp để tạo thành [[gold|GOLD]], còn [[mmrc|mMRC]] bổ sung riêng mặt khó thở gắng sức mà CAAT chỉ hỏi qua một câu lên dốc. Thứ tự hợp lý là xác nhận chẩn đoán trước, chấm triệu chứng khi bệnh ổn định, rồi mới quyết định khởi trị và hẹn chấm lại CAAT để xem thay đổi có vượt hai điểm không. [[bode|BODE]] thuộc một cuộc trò chuyện khác về tiên lượng, và tuy BODE không chứa CAAT, nó chứa mMRC với FEV₁ nên vẫn không độc lập với phần còn lại của hồ sơ. Bất đồng hay gặp là CAAT cao mà FEV₁ còn khá, và danh sách nghi phạm thường nằm ngoài đường thở như suy tim, trào ngược, ngưng thở khi ngủ, trầm cảm hay thể lực sa sút. Ngược lại, CAAT thấp ở người tắc nghẽn nặng thường nghĩa là họ đã thu hẹp đời sống hoặc đã quen chịu đựng. Cả hai trường hợp đều cần hỏi tiếp về hoạt động thật và bệnh đồng mắc, thay vì tin một con số rồi bỏ con số kia. App không có bạch cầu ái toan, hình ảnh, SpO₂ hay kỹ thuật hít, mà kỹ thuật hít sai một mình cũng đủ giữ CAAT cao dù phác đồ trên giấy rất đẹp.",
-  "pitfalls": [
-   "Đọc thay đổi một điểm như thể điều trị vừa có tác dụng.",
-   "Chấm ngay sau đợt cấp rồi coi đó là mức nền của người bệnh.",
-   "Chỉ nhìn tổng điểm mà bỏ qua mục nào đang kéo điểm lên.",
-   "Để người nhà hoặc nhân viên y tế trả lời thay người bệnh."
-  ],
-  "example": "Tám mục lần lượt 3, 3, 2, 2, 2, 2, 2 và 3 cho CAAT 19 trong app, thuộc dải trung bình nhưng đã vượt xa ngưỡng nhiều triệu chứng. Ho, đờm và cạn năng lượng là ba mục cao nhất, nên cuộc trò chuyện nên bắt đầu từ đó thay vì từ con số 19.",
-  "refs": [
-   "Jones PW và cs. Development and first validation of the COPD Assessment Test. Eur Respir J 2009.",
-   "Kon SSC và cs. Minimum clinically important difference for the COPD Assessment Test: a prospective analysis. Lancet Respir Med 2014.",
-   "Global Initiative for Chronic Obstructive Lung Disease. GOLD Report 2026."
   ]
  },
  "arf": {
@@ -489,7 +414,7 @@ const LEARN = {
  "curb65": {
   "essence": "CURB-65 ước tính nguy cơ tử vong 30 ngày trong viêm phổi mắc phải cộng đồng. Nó không phải chỉ định nhập viện, không chọn kháng sinh, và không biết gì về oxy máu của người bệnh trước mặt bạn. Năm câu hỏi nhị phân mua được tốc độ, nhưng mù trước đúng những thứ thường giữ người ta lại bệnh viện.",
   "origin": "Lim và cộng sự xây thang năm 2003 từ 1.068 người lớn nhập viện vì viêm phổi ở Anh, New Zealand và Hà Lan, tuổi trung bình 64, với tử vong 30 ngày chung là 9%. Trong đoàn hệ xây dựng, tử vong là 1,5% ở điểm 0–1, 9,2% ở điểm 2 và 22% ở điểm 3 trở lên. Đó là người bệnh đã vào viện hơn hai mươi năm trước, nên phần trăm tuyệt đối chỉ nên dùng để cảm nhận độ dốc của nguy cơ, không phải lời tiên tri cho một người Việt Nam hôm nay.",
-  "role": "Thang này là cái neo chống ấn tượng quá lạc quan hay quá bi quan khi bàn nơi điều trị, không phải công cụ chọn ICU. ATS/IDSA 2019 ưu tiên PSI hơn CURB-65 cho quyết định nhập viện khi tính được PSI, trong khi NICE NG250 (2025) vẫn giữ CURB-65 — hai hệ thống cùng tồn tại và app ghi rõ cả hai. Mức chăm sóc tích cực xét theo tiêu chí viêm phổi nặng ATS: một tiêu chí chính (sốc nhiễm khuẩn cần vận mạch, hoặc suy hô hấp cần thông khí) hoặc từ ba tiêu chí phụ gồm nhịp thở ≥30, P/F ≤250, thâm nhiễm nhiều thùy, lú lẫn, BUN ≥20 mg/dL, bạch cầu <4, tiểu cầu <100, hạ thân nhiệt <36°C và tụt áp cần bù dịch tích cực. Câu cũ cân nhắc ICU từ 4 điểm CURB đã bị bỏ.",
+  "role": "Thang này là cái neo chống ấn tượng quá lạc quan hay quá bi quan khi bàn nơi điều trị, không phải công cụ chọn ICU. ATS/IDSA 2019 ưu tiên PSI (ngoài app) hơn CURB-65 cho quyết định nhập viện khi tính được PSI, trong khi NICE NG250 (2025) vẫn giữ CURB-65 — hai hệ thống cùng tồn tại và app ghi rõ cả hai. Mức chăm sóc tích cực xét theo tiêu chí viêm phổi nặng ATS: một tiêu chí chính (sốc nhiễm khuẩn cần vận mạch, hoặc suy hô hấp cần thông khí) hoặc từ ba tiêu chí phụ gồm nhịp thở ≥30, P/F ≤250, thâm nhiễm nhiều thùy, lú lẫn, BUN ≥20 mg/dL, bạch cầu <4, tiểu cầu <100, hạ thân nhiệt <36°C và tụt áp cần bù dịch tích cực. Câu cũ cân nhắc ICU từ 4 điểm CURB đã bị bỏ.",
   "reading": "Mỗi điểm không nặng bằng nhau trong đời thật, dù thang cộng chúng như nhau. Tuổi 65 một mình rất khác lú lẫn mới xuất hiện, và urea tăng vì mất nước khác urea tăng vì suy thận tiến triển. Bước nhảy lớn nằm quanh điểm 2 và 3, còn chênh một điểm do huyết áp tâm trương 60 hay 62 mmHg gần như vô nghĩa.",
   "compare": "[[news2|NEWS2]] theo dõi sinh hiệu lặp lại và bắt được giảm oxy máu mà CURB-65 bỏ qua. [[qsofa|qSOFA]] sàng lọc nguy cơ trong nhiễm khuẩn nói chung, còn [[sofa|SOFA]] mô tả suy cơ quan khi người bệnh đã nặng. CURB-65 là thang duy nhất trong nhóm này được xây riêng cho viêm phổi, nhưng nó là ảnh chụp lúc đến viện chứ không phải công cụ theo dõi.",
   "together": "Ở cửa cấp cứu, [[news2|NEWS2]] và SpO₂ thường đến trước vì chúng không chờ xét nghiệm, còn CRB-65 dùng được ngay khi chưa có urea. Khi urea về, CURB-65 thay chỗ nó để bàn nơi điều trị, và [[abg|khí máu]] cùng [[pf|P/F]] trả lời câu hỏi oxy hóa mà cả hai thang viêm phổi đều không hỏi. Nếu có dấu hiệu nhiễm khuẩn huyết hoặc suy cơ quan, [[qsofa|qSOFA]] và [[sofa|SOFA]] mới vào cuộc. Phải nhớ bốn thang này cùng ăn nhịp thở, tri giác và huyết áp, nên bốn điểm cao cùng lúc phần nhiều là cùng một sinh lý được đếm bốn lần, không phải bốn bằng chứng độc lập. Bất đồng kinh điển là CURB-65 thấp ở người trẻ giảm oxy nặng, vì tuổi và urea không cứu được họ khỏi shunt trong phổi; chiều ngược lại, người già mất nước có thể điểm cao rồi cải thiện nhanh sau bù dịch. Câu hỏi tiếp theo là nhu cầu oxy đang đi hướng nào và nguyên nhân của từng điểm có sửa được không. Ngoài app còn thiếu hình ảnh phổi, vi sinh, lactate, bệnh đồng mắc và hoàn cảnh xã hội, mà thiếu chúng thì chưa đủ để quyết định nơi điều trị.",
@@ -526,46 +451,6 @@ const LEARN = {
    "Matthay MA và cs. A New Global Definition of Acute Respiratory Distress Syndrome. Am J Respir Crit Care Med 2024, doi:10.1164/rccm.202303-0558WS.",
    "ARDS Definition Task Force. Acute Respiratory Distress Syndrome: The Berlin Definition. JAMA 2012.",
    "Horovitz JH, Carrico CJ, Shires GT. Pulmonary response to major injury. Arch Surg 1974."
-  ]
- },
- "act": {
-  "essence": "ACT đo kiểm soát triệu chứng hen trong bốn tuần qua, theo lời người bệnh kể lại. Nó không đo nguy cơ đợt cấp sắp tới, không đo viêm đường thở và không đo chức năng phổi. Sự phân biệt này là toàn bộ giá trị của bài học, vì người ít triệu chứng vẫn có thể vào một đợt cấp nặng.",
-  "origin": "Nathan và cộng sự rút ACT năm 2004 từ 22 câu hỏi xuống còn năm câu, trên 471 người hen khám tại phòng khám chuyên khoa, lấy đánh giá của bác sĩ chuyên khoa làm mốc so. Khả năng phân biệt của nó ở mức khá chứ không xuất sắc, với diện tích dưới đường cong 0,77 trong nghiên cứu gốc. Quần thể ấy khác người bệnh Việt Nam về tiếp cận thuốc hít, nên câu về thuốc cắt cơn cần hỏi rất cụ thể.",
-  "role": "ACT hợp để chuẩn hóa cuộc trò chuyện mỗi lần tái khám và để thấy đáp ứng sau khi sửa kỹ thuật hít hay đổi bậc điều trị theo GINA. Điểm không quá 19 là lời nhắc đi tìm lý do, bắt đầu từ tuân thủ và kỹ thuật hít. Nó không dùng trong đợt cấp, và điểm tốt không phải giấy phép bỏ qua nguy cơ.",
-  "reading": "Dải hiện hành là 20–25 kiểm soát tốt (25 là hoàn toàn), 16–19 chưa kiểm soát tốt, 5–15 kiểm soát rất kém. Vạch 15/16 đáng nhớ vì nó tách nhóm cần xem lại toàn bộ kế hoạch khỏi nhóm chỉ chưa đạt; còn 19 và 20 vẫn là hai người gần như giống nhau. Thay đổi khoảng ba điểm mới là mức nhỏ nhất có ý nghĩa, nên dao động một hai điểm giữa hai lần khám chưa nói được gì.",
-  "compare": "Bốn câu hỏi của GINA nhanh hơn, còn ACT cho con số liên tục để theo dõi. [[cat|CAAT]] và [[mmrc|mMRC]] thuộc về COPD, nên đừng mượn chúng cho hen dù triệu chứng nghe có vẻ giống. Trong đợt cấp, [[news2|NEWS2]] và [[abg|khí máu]] mới là công cụ đúng chỗ.",
-  "together": "Một lần tái khám hen đầy đủ đặt ACT cạnh tiền sử đợt cấp, số bình thuốc cắt cơn đã dùng trong năm, chức năng phổi và, khi có điều kiện, bạch cầu ái toan hay FeNO. Thứ tự có ý nghĩa: ACT sàng lọc triệu chứng trước, rồi kỹ thuật hít và tuân thủ được kiểm tra trước khi bất kỳ ai nâng bậc thuốc, còn hô hấp ký cho biết có giới hạn luồng khí dai dẳng không. ACT không dùng chung biến sinh hiệu với [[news2|NEWS2]] hay [[pf|P/F]], nhưng nó trùng nội dung với bốn câu hỏi của GINA, nên hai kết quả cùng xấu không phải hai bằng chứng riêng. Bất đồng kinh điển là ACT tốt mà người bệnh vẫn có đợt cấp, và GINA nhắc rõ nguy cơ vẫn cao khi dùng nhiều thuốc cắt cơn, thiếu corticoid hít, FEV₁ thấp, hút thuốc hoặc đã từng nhập viện vì hen. Chiều ngược lại, ACT thấp mà chức năng phổi bình thường thường chỉ sang viêm mũi xoang, trào ngược, béo phì, lo âu hoặc kỹ thuật hít sai. Cả hai đều cần hỏi tiếp thay vì để ACT thắng hay thua. App không có hô hấp ký, số bình thuốc đã dùng, dị ứng hay kế hoạch hành động, mà thiếu chúng thì điểm ACT chưa thành một quyết định an toàn.",
-  "pitfalls": [
-   "Yên tâm với ACT 22 mà không hỏi đã dùng bao nhiêu bình thuốc cắt cơn trong năm.",
-   "Nâng bậc thuốc trước khi xem người bệnh hít thật một lần.",
-   "Dùng ACT để phân độ một đợt cấp đang diễn ra.",
-   "Coi thay đổi một điểm là cải thiện có thật."
-  ],
-  "example": "Năm câu cộng thành 15 là kiểm soát rất kém, 16 đã sang chưa kiểm soát tốt. Khác biệt một điểm ở biên này không phải bước nhảy sinh học, nhưng cả hai đều đòi cùng một việc trước tiên: xem người bệnh hít thật một lần và đếm số bình thuốc cắt cơn đã dùng.",
-  "refs": [
-   "Nathan RA và cs. Development of the Asthma Control Test. J Allergy Clin Immunol 2004.",
-   "Schatz M và cs. The minimally important difference of the Asthma Control Test. J Allergy Clin Immunol 2009.",
-   "Global Initiative for Asthma. GINA Strategy Report 2026."
-  ]
- },
- "bode": {
-  "essence": "BODE thừa nhận COPD giết người ta bằng nhiều đường chứ không chỉ bằng đường thở hẹp. Nó cộng dinh dưỡng, tắc nghẽn, khó thở và khả năng gắng sức thành một chỉ số tiên lượng sống còn. Nó không chọn thuốc hít, không xử trí đợt cấp, và phần trăm nó đưa ra là của một đoàn hệ chứ không phải của người đang ngồi trước bạn.",
-  "origin": "Celli và cộng sự công bố BODE năm 2004, chọn bốn biến từ 207 người bệnh rồi thẩm định tiền cứu trên 625 người khác. Mỗi điểm tăng thêm đi kèm tỉ số nguy cơ tử vong chung 1,34, và chỉ số này phân biệt tử vong tốt hơn FEV₁ đơn độc, với thống kê C 0,74 so với 0,65. Đoàn hệ ấy được điều trị theo chuẩn hai thập niên trước, nên mốc sống còn bốn năm trong app, từ khoảng 80% xuống 18%, hẳn bi quan hơn hiện nay.",
-  "role": "BODE hữu ích khi cuộc trò chuyện chuyển sang quỹ đạo bệnh: phục hồi chức năng, dinh dưỡng, oxy dài hạn, chuyển chuyên khoa hay lập kế hoạch trước. Nó cũng cho thấy mảnh nào còn sửa được, vì cân nặng và quãng đi bộ đáp ứng với can thiệp tốt hơn FEV₁. Nó không nên dùng trong đợt cấp, khi cả khó thở lẫn quãng đi bộ đều đang ở đáy tạm thời.",
-  "reading": "Bốn dải 0–2, 3–4, 5–6 và 7–10 là cách chia tư của nghiên cứu gốc, không phải ranh giới sinh học. Đi bộ sáu phút dao động theo hướng dẫn, hành lang và mức quen việc, nên một lần đi kém có thể đẩy điểm lên mà bệnh chẳng đổi. Xu hướng qua các lần đo chuẩn hóa, và mảnh nào đang xấu đi, quan trọng hơn nhãn phần trăm. Phần trăm sống còn trong bài là của đoàn hệ 2004; app không đưa nó vào hồ sơ và không trình bày như tiên lượng cá nhân.",
-  "compare": "[[gold|GOLD]] chọn điểm khởi trị từ triệu chứng và đợt cấp, còn BODE ước tính sống còn và gần như không quan tâm tiền sử đợt cấp. [[cat|CAAT]] nói đời sống hiện tại ra sao, một câu hỏi BODE không hỏi. Người bệnh có thể nhóm B mà BODE xấu, hoặc nhóm E mà BODE còn khá.",
-  "together": "Chuỗi thường bắt đầu bằng hô hấp ký, [[cat|CAAT]] hoặc [[mmrc|mMRC]] và tiền sử đợt cấp để có [[gold|GOLD]] cùng kế hoạch điều trị, rồi BODE mới đến khi cần nói về tiên lượng hoặc khi cân nhắc phục hồi chức năng và chuyển tuyến. [[bmi|BMI]] trong app giúp nhìn kỹ hơn mảnh dinh dưỡng mà BODE chỉ cắt ở ngưỡng 21. Điểm cần nhớ là BODE đã chứa FEV₁ và mMRC, nên BODE cao không xác nhận độc lập cho GOLD xấu; thông tin mới thật sự chỉ nằm ở cân nặng và quãng đi bộ. Bất đồng hay gặp là FEV₁ còn khá mà BODE cao vì gầy và đi được rất ít, một bức tranh thường chỉ sang suy mòn, bệnh tim, thiếu máu hay mất điều hòa thể lực hơn là sang đường thở. Chiều ngược lại, tắc nghẽn nặng mà BODE thấp thường là người còn giữ được cơ và vận động, và đó là thứ đáng bảo vệ. Cả hai đều hỏi tiếp về nguyên nhân của từng mảnh thay vì để một thang thắng. App không có tiền sử đợt cấp trong BODE, không có bệnh đồng mắc, oxy máu hay tình trạng hút thuốc, mà tiên lượng thật của một người phụ thuộc nặng vào chính những thứ đó.",
-  "pitfalls": [
-   "Đọc phần trăm sống còn cho người bệnh như một dự báo cá nhân.",
-   "Chấm BODE ngay sau đợt cấp hoặc khi chưa đo đi bộ chuẩn hóa.",
-   "Ước lượng quãng đi bộ từ lời kể thay vì đo thật.",
-   "Xem BODE cao là bằng chứng độc lập, dù nó chứa sẵn FEV₁ và mMRC."
-  ],
-  "example": "BMI không quá 21, FEV₁ 50–64% dự đoán, mMRC 2 và đi bộ sáu phút 150–249 mét cho BODE 5 trong app, kèm mốc sống còn bốn năm khoảng 57% của đoàn hệ gốc. Điều đáng làm với con số này là nhìn vào hai mảnh sửa được là dinh dưỡng và quãng đi bộ, chứ không phải thông báo một phần trăm.",
-  "refs": [
-   "Celli BR và cs. The body-mass index, airflow obstruction, dyspnea, and exercise capacity index in COPD. N Engl J Med 2004.",
-   "Global Initiative for Chronic Obstructive Lung Disease. GOLD Report 2026.",
-   "Holland AE và cs. An official ERS/ATS technical standard: field walking tests in chronic respiratory disease. Eur Respir J 2014."
   ]
  },
  "score2dm": {
@@ -613,7 +498,7 @@ const LEARN = {
   "essence": "Màn hình này gộp hai việc rất khác nhau. Đổi mmol/L sang mg/dL là phép quy đổi đơn vị, chính xác. Còn eAG — glucose trung bình ước tính từ HbA1c — là đường hồi quy của một quần thể, tức giá trị trung bình của những người có cùng HbA1c, không phải glucose trung bình đã đo của chính người bệnh trước mặt bạn.",
   "origin": "Nghiên cứu ADAG năm 2008 theo dõi 507 người ở 10 trung tâm, gồm đái tháo đường típ 1, típ 2 và người không đái tháo đường, với khoảng 2.700 giá trị glucose mỗi người trong ba tháng. Đường thẳng thu được giải thích 84% biến thiên. Đáng nhớ hơn là những người bị loại ra: thiếu máu, bệnh huyết sắc tố, truyền máu, bệnh thận hay gan mạn — đúng những tình huống HbA1c hay đánh lừa nhất ở Việt Nam, nơi thalassemia và thiếu máu thiếu sắt không hiếm.",
   "role": "App hỏi bối cảnh trước vì cùng một HbA1c mang hai nghĩa. Chưa chẩn đoán: 5,7–6,4% là tiền đái tháo đường, từ 6,5% là vùng chẩn đoán nhưng cần hai kết quả bất thường xác nhận trừ khi triệu chứng tăng glucose rõ. Đã đái tháo đường: mục tiêu cá thể hóa theo ADA 2026 — dưới 7% cho nhiều người, dưới 6,5% nếu đạt an toàn, dưới 8% khi suy yếu. Dải màu 6,5/7,5 tự đặt của bản trước đã bị bỏ vì nó giả vờ có một mốc chung. Hạ đường huyết cũng có mức: mức 1 là 3,0–<3,9, mức 2 là <3,0 mmol/L, mức 3 là biến cố cần người khác hỗ trợ bất kể con số.",
-  "reading": "Sai số cá nhân lớn hơn vẻ ngoài của một con số thập phân. Trong ADAG, HbA1c 7% ứng với eAG khoảng 8,5 mmol/L, nhưng khoảng dự báo 95% trải chừng 6,8–10,3 mmol/L; HbA1c càng cao, khoảng càng rộng. Một phần chênh lệch là khác biệt bẩm sinh về tốc độ glycat hóa và tuổi thọ hồng cầu, nên xu hướng của cùng một người đáng tin hơn so sánh giữa hai người.",
+  "reading": "Sai số cá nhân lớn hơn vẻ ngoài của một con số thập phân. Trong ADAG, HbA1c 7% ứng với eAG khoảng 8,6 mmol/L, nhưng khoảng dự báo 95% trải chừng 6,8–10,3 mmol/L; HbA1c càng cao, khoảng càng rộng. Một phần chênh lệch là khác biệt bẩm sinh về tốc độ glycat hóa và tuổi thọ hồng cầu, nên xu hướng của cùng một người đáng tin hơn so sánh giữa hai người.",
   "compare": "Glucose tại một thời điểm trả lời chuyện đang xảy ra; HbA1c trả lời ba tháng qua, nặng về những tuần gần nhất. [[findrisc|FINDRISC]] đứng trước xét nghiệm, còn [[score2dm|SCORE2-Diabetes]] dùng HbA1c làm một biến tiên lượng. Trong cấp cứu, glucose phải đi cùng [[osm_ag|áp lực thẩm thấu và anion gap]] chứ không đứng một mình.",
   "together": "Chuỗi thường gặp nhất là quyết định người này có đái tháo đường chưa và kiểm soát ra sao. [[findrisc|FINDRISC]] sàng lọc trước khi lấy máu, xét nghiệm glucose và HbA1c mới là bước khẳng định, rồi [[bmi|BMI]], huyết áp, [[egfr|eGFR]] với uACR qua [[kdigo_ckd|KDIGO]] và cuối cùng [[score2dm|SCORE2-Diabetes]] biến chẩn đoán thành kế hoạch phòng ngừa. HbA1c đã nằm trong SCORE2-Diabetes, nên HbA1c cao và điểm cao không phải hai bằng chứng rời nhau. Bất đồng kinh điển là HbA1c không khớp sổ glucose tự đo: có thể do đo chọn lọc lúc đói, máy đo sai, nhưng cũng có thể do thiếu máu, bệnh huyết sắc tố hay hồng cầu sống ngắn làm HbA1c thấp giả, hoặc thiếu sắt làm nó cao giả. Câu hỏi tiếp theo khi ấy là công thức máu và glucose đo có hệ thống, không phải ép một trong hai con số phải đúng. Ngoài app vẫn thiếu glucose liên tục hoặc tự đo đủ thời điểm, nhật ký hạ glucose, thuốc đang dùng và khám biến chứng.",
   "pitfalls": [
@@ -623,7 +508,7 @@ const LEARN = {
    "Bỏ qua hạ glucose dưới 3,9 mmol/L ở người nghi đột quỵ; đây là giả đột quỵ cần xử trí và chấm lại thần kinh.",
    "Đổi ngược glucose đói một lần thành HbA1c."
   ],
-  "example": "HbA1c 8% cho eAG 10,1 mmol/L (183 mg/dL) trong app. Nếu sổ tự đo toàn 6–7 mmol/L lúc đói, điều đó chưa mâu thuẫn: phần còn thiếu thường nằm ở glucose sau ăn và ban đêm mà người bệnh không đo.",
+  "example": "HbA1c 8% cho eAG 10,2 mmol/L (183 mg/dL) trong app. Nếu sổ tự đo toàn 6–7 mmol/L lúc đói, điều đó chưa mâu thuẫn: phần còn thiếu thường nằm ở glucose sau ăn và ban đêm mà người bệnh không đo.",
   "refs": [
    "Nathan DM và cộng sự. Translating the A1C assay into estimated average glucose values. Diabetes Care. 2008;31(8):1473–1478.",
    "American Diabetes Association Professional Practice Committee. Standards of Care in Diabetes — 2026, mục chẩn đoán và mục tiêu glucose. Diabetes Care. 2026.",
@@ -670,27 +555,6 @@ const LEARN = {
    "Figge J, Jabor A, Kazda A, Fencl V. Anion gap and hypoalbuminemia. Crit Care Med. 1998;26(11):1807–1810.",
    "Umpierrez GE và cộng sự. Hyperglycemic crises in adults with diabetes: a consensus report. Diabetes Care. 2024;47(8):1257–1275.",
    "Kraut JA, Madias NE. Serum anion gap: its uses and limitations in clinical medicine. Clin J Am Soc Nephrol. 2007;2(1):162–174."
-  ]
- },
- "corr_ca": {
-  "essence": "Khoảng 40% canxi huyết thanh gắn với albumin và không hoạt động; phần ion hóa mới là phần tuyến cận giáp cảm nhận và gây triệu chứng. Albumin giảm kéo canxi toàn phần xuống trong khi canxi ion hóa có thể hoàn toàn bình thường. Canxi hiệu chỉnh ước tính canxi toàn phần sẽ là bao nhiêu nếu albumin bằng 40 g/L — nó không phải canxi ion hóa, và khoảng cách giữa hai khái niệm ấy là toàn bộ câu chuyện.",
-  "origin": "Payne và cộng sự năm 1973 suy ra hệ số từ tương quan giữa canxi và protein huyết thanh ở người bệnh một bệnh viện, bằng phương pháp đo albumin của thời đó, và không đối chiếu với canxi ion hóa. Công thức giả định albumin là biến duy nhất thay đổi và ái lực gắn luôn cố định. Cả hai giả định đều vỡ đúng ở những người ta hay hiệu chỉnh nhất: bệnh nặng, bệnh thận mạn, rối loạn pH, paraprotein.",
-  "role": "IOF/IFCC/EFLM 2026 khuyên không báo canxi hiệu chỉnh thường quy, nên màn hình này giờ là công cụ học và đối chiếu số cũ, không còn chẩn đoán hạ hay tăng canxi. Khi quyết định phụ thuộc vào canxi — triệu chứng, tăng canxi nặng, bệnh thận mạn, hồi sức — hãy đo canxi ion hóa. App cũng bỏ nhãn Endocrine Society, vì hội đó không phải nguồn của công thức Payne.",
-  "reading": "App cộng 0,02 mmol/L cho mỗi g/L albumin dưới 40 và không gắn cờ bình thường hay bất thường nữa. Albumin 25 g/L nghĩa là 0,30 mmol/L suy ra từ hệ số chứ không được đo. pH làm phép tính sai có hệ thống: kiềm máu tăng gắn canxi vào albumin và hạ phần ion hóa trong khi canxi toàn phần không nhúc nhích.",
-  "compare": "[[abg|Khí máu]] thường trả luôn canxi ion hóa cùng pH, và khi đã có nó thì hiệu chỉnh hết việc. [[egfr|eGFR]] với [[kdigo_ckd|KDIGO]] đặt canxi vào bối cảnh thận, nơi phosphate và toan máu làm công thức kém tin nhất. [[qtc|QTc]] cho biết canxi bất thường đã chạm tới tim chưa.",
-  "together": "Quyết định thật là rối loạn canxi này có thật không, nặng đến đâu và do đâu. Canxi hiệu chỉnh đến trước như một sàng lọc rẻ tiền từ bộ xét nghiệm sẵn có, nhưng [[abg|khí máu]] với pH và canxi ion hóa mới là bước khẳng định khi kết quả sẽ đổi xử trí. [[egfr|eGFR]] cùng [[kdigo_ckd|phân loại thận mạn]] cho bối cảnh, [[qtc|QTc]] đánh giá hậu quả trên tim, và [[osm_ag|anion gap]] đôi khi đi kèm khi nghi đa u tủy hay ngộ độc. Lưu ý albumin dùng chung cho cả hiệu chỉnh canxi lẫn anion gap, nên một albumin đo sai sẽ làm lệch cả hai cùng lúc. Bất đồng điển hình là canxi hiệu chỉnh bình thường mà người bệnh co quắp, hoặc canxi toàn phần cao mà ion hóa bình thường trong đa u tủy; khi ấy câu hỏi tiếp theo là pH, magiê và protein toàn phần, và canxi ion hóa là trọng tài. Ngoài app vẫn thiếu PTH, vitamin D, phosphate, magiê, thuốc đang dùng như lợi tiểu thiazid hay lithium, và bệnh ác tính nền.",
-  "pitfalls": [
-   "Điều trị hạ canxi chỉ từ canxi toàn phần thấp ở người albumin thấp, không triệu chứng.",
-   "Bỏ sót tăng canxi ở người ung thư suy kiệt vì canxi toàn phần trông bình thường.",
-   "Hiệu chỉnh trong bệnh thận mạn giai đoạn muộn, truyền máu nhiều có citrat, hoặc rối loạn pH nặng rồi tin kết quả.",
-   "Quên magiê thấp, nguyên nhân làm hạ canxi không chịu sửa.",
-   "Coi 2,15–2,60 mmol/L là khoảng tham chiếu của mọi phòng xét nghiệm."
-  ],
-  "example": "Canxi toàn phần 1,90 mmol/L, albumin 25 g/L cho số Payne 2,20 mmol/L. Kết luận đúng chỉ là canxi toàn phần thấp có thể do albumin; nếu người bệnh tê quanh miệng hay co quắp, canxi ion hóa mới là xét nghiệm cần làm.",
-  "refs": [
-   "Payne RB, Little AJ, Williams RB, Milner JR. Interpretation of serum calcium in patients with abnormal serum proteins. Br Med J. 1973;4(5893):643–646.",
-   "Slomp J và cộng sự. Albumin-adjusted calcium is not suitable for diagnosis of hyper- and hypocalcemia in the critically ill. Crit Care Med. 2003;31(5):1389–1393.",
-   "Gauci C và cộng sự. Pitfalls of measuring total blood calcium in patients with CKD. J Am Soc Nephrol. 2008;19(8):1592–1598."
   ]
  },
  "bwps": {
@@ -875,26 +739,6 @@ const LEARN = {
    "Sterns RH. Disorders of plasma sodium — causes, consequences, and correction. N Engl J Med. 2015;372:55–65."
   ]
  },
- "kfre": {
-  "essence": "KFRE ước tính xác suất một người bệnh thận mạn G3–G5 sẽ cần lọc máu hoặc ghép trong 2 và 5 năm, từ bốn biến: tuổi, giới, eGFR và uACR. Nó là mô hình tiên lượng trên nhóm, không phải đồng hồ đếm ngược cho cá thể, và biến cố của nó là “được điều trị thay thế thận”, một quyết định của hệ thống y tế chứ không thuần sinh học.",
-  "origin": "Tangri và cộng sự xây dựng phương trình ở hai đoàn hệ Canada (JAMA 2011), rồi kiểm định năm 2016 trên 31 đoàn hệ, 721 357 người ở hơn 30 quốc gia: khả năng phân biệt rất tốt, thống kê C khoảng 0,90 ở 2 năm, nhưng hiệu chuẩn ngoài Bắc Mỹ cần hạ nguy cơ nền xuống. App dùng bản hiệu chuẩn ngoài Bắc Mỹ đó; điều này gần với Việt Nam hơn bản gốc, nhưng vẫn không phải hiệu chuẩn Việt Nam, nơi tiếp cận lọc máu và ghép khác hẳn.",
-  "role": "Nó giúp sắp xếp ưu tiên chuyển chuyên khoa, giáo dục người bệnh, bảo tồn tĩnh mạch tay và chuẩn bị thay thế thận đúng lúc, thay vì dựa vào một ngưỡng eGFR cứng cho mọi người. Nó không quyết định ai được lọc máu, không thay cuộc trò chuyện về nguyện vọng, và các dải 3/10/20% trong app chỉ là dải hiển thị.",
-  "reading": "Tuổi cao làm nguy cơ KFRE giảm ở cùng mức lọc, vì người cao tuổi tiến triển chậm hơn và hay chết vì nguyên nhân khác trước. Đọc điều đó như thông tin thật về tiên lượng thận, nhưng đừng nhầm thành “thận khỏe hơn”. Một uACR dao động cũng kéo xác suất đi khá xa, nên đầu vào nên là giá trị ổn định. Mốc hành động nay là của KDIGO 2024 thay vì dải 3/10/20% tự đặt: nguy cơ năm năm 3–5% có thể dùng để chuyển thận học, hai năm trên 10% cân nhắc chăm sóc đa ngành, hai năm trên 40% giáo dục và chuẩn bị thay thế thận, đường mạch hay ghép. Không mốc nào là lệnh lọc máu.",
-  "compare": "[[kdigo_ckd|Ma trận G–A]] phân loại nguy cơ tương đối cho mọi giai đoạn; KFRE cho xác suất tuyệt đối có mốc thời gian, nhưng chỉ ở G3–G5. [[egfr|eGFR]] một mình là thước đo kém nhất cho câu hỏi “còn bao lâu”, vì nó bỏ qua albumin niệu và tuổi.",
-  "together": "Chuỗi chuẩn bị thay thế thận đi từ [[egfr|eGFR]] và uACR ổn định, qua [[kdigo_ckd|ma trận G–A]] để đặt mức theo dõi, rồi mới tới KFRE khi câu hỏi thành “chuẩn bị sớm đến đâu”. [[crcl|CrCl]] vẫn cần song song cho liều thuốc, còn [[kdigo_aki|KDIGO AKI]] là lời nhắc rằng một đợt cấp có thể đẩy người bệnh vượt mọi dự báo mạn tính, và KFRE không nên tính trên creatinine của đợt cấp đó. Nguy cơ tim mạch qua [[score2|SCORE2]] cũng thuộc cùng cuộc trò chuyện, vì nhiều người trong nhóm này chết vì tim mạch trước khi cần lọc máu. eGFR và uACR nuôi cả ma trận lẫn KFRE, nên hai kết quả đồng thuận chỉ là một bộ dữ liệu nói hai lần. Bất đồng đáng nghĩ là eGFR rất thấp mà KFRE thấp ở người rất cao tuổi, ít albumin niệu: mô hình đang nói về tử vong cạnh tranh và tiến triển chậm, còn mức lọc đang nói về dự trữ hiện tại; câu hỏi tiếp theo là độ dốc thật của người này và họ muốn gì. Ngoài app: nguyên nhân bệnh, độ dốc eGFR nhiều năm, bệnh kèm, suy yếu, điều kiện gia đình và nguyện vọng về lọc máu hay điều trị bảo tồn.",
-  "pitfalls": [
-   "Tính KFRE ở G1–G2, trong AKI, sau ghép thận, hoặc bằng uACR lấy trong nhiễm khuẩn tiết niệu.",
-   "Thay uACR bằng protein niệu chưa quy đổi, hoặc nhầm mg/mmol với mg/g.",
-   "Đọc xác suất 10% như lời hứa cá thể, thay vì mười trong trăm người giống vậy.",
-   "Dùng KFRE để trì hoãn chuyển chuyên khoa ở người có biến chứng rõ — tăng kali, toan, quá tải dịch không chờ mô hình."
-  ],
-  "example": "Nam 60 tuổi, eGFR 30: uACR 5 mg/mmol cho nguy cơ 2 năm 2,5% và 5 năm 9,4%; uACR 100 mg/mmol đẩy lên 9,4% và 31,7%. Cùng một mức lọc, albumin niệu quyết định phần lớn cuộc trò chuyện chuẩn bị.",
-  "refs": [
-   "Tangri N và cộng sự. A predictive model for progression of chronic kidney disease to kidney failure. JAMA. 2011;305:1553–1559.",
-   "Tangri N và cộng sự. Multinational assessment of accuracy of equations for predicting risk of kidney failure. JAMA. 2016;315:164–174. DOI: 10.1001/jama.2015.18202",
-   "KDIGO. Clinical practice guideline for the evaluation and management of CKD. Kidney Int. 2024."
-  ]
- },
  "news2": {
   "essence": "NEWS2 là hệ cảnh báo sớm: nó biến sáu thông số sinh lý cộng việc thở oxy thành một ngôn ngữ báo động chung, để người đang xấu đi được nhận ra và leo thang chăm sóc đúng lúc. Nó không chẩn đoán bệnh gì, cũng không đo suy cơ quan; giá trị nằm ở quy trình đáp ứng gắn kèm.",
   "origin": "Royal College of Physicians (Anh) ra NEWS năm 2012 để chuẩn hóa hàng loạt thang cảnh báo địa phương trong NHS, rồi sửa thành NEWS2 năm 2017. Hai thay đổi đáng kể nhất là thêm chữ C, lú lẫn mới, vào ACVPU, và thang SpO₂ 2 cho tăng CO₂ đã xác nhận. Ngưỡng đáp ứng giả định một hệ thống có đội cấp cứu nội viện.",
@@ -935,90 +779,6 @@ const LEARN = {
    "Surviving Sepsis Campaign 2026: NEWS2 thay qSOFA đơn độc để sàng lọc, mục tiêu MAP ban đầu 65 mmHg (60–65 khi tuổi ≥65), không đuổi lactate về bình thường bằng dịch, đổ đầy mao mạch là dấu hiệu tưới máu tại giường."
   ]
  },
- "sofa": {
-  "essence": "SOFA mô tả mức rối loạn của sáu hệ cơ quan, mỗi hệ 0–4, bằng giá trị xấu nhất trong khoảng đánh giá. Nó được thiết kế để mô tả, không phải để tiên đoán tử vong cho cá thể, và app cố ý không quy điểm ra phần trăm tử vong. Đây là bản gốc 1996; SOFA-2 công bố năm 2025 chưa thay nó trong định nghĩa nhiễm khuẩn huyết, nên điểm của hai thang không hoán đổi được.",
-  "origin": "Nhóm làm việc của Hội Hồi sức châu Âu đồng thuận bảng điểm năm 1994, Vincent và cộng sự công bố năm 1996, ban đầu cho nhiễm khuẩn huyết rồi mở rộng cho bệnh nặng nói chung. Sepsis-3 (2016) mượn nó làm tiêu chí suy cơ quan: tăng từ 2 điểm so với nền. Bảng mang dấu vết thời của nó: dopamin chiếm nhiều bậc, vasopressin không có mặt.",
-  "role": "Nó chuẩn hóa cách nói “suy cơ quan đến đâu”, phục vụ định nghĩa nhiễm khuẩn huyết, theo dõi diễn tiến và nghiên cứu. Nó không quyết định nhập hồi sức, lọc máu hay ngừng chăm sóc; những quyết định đó cần nguyên nhân, khả năng hồi phục, đáp ứng điều trị và nguyện vọng người bệnh.",
-  "reading": "ΔSOFA so với nền thường có nghĩa hơn tổng tuyệt đối, và nền chỉ được giả định 0 khi không biết có rối loạn từ trước. SOFA tăng trong 48 giờ đầu xấu hơn cùng con số đó đang giảm, nên hãy đọc quỹ đạo cùng với cơ quan nào đang lái điểm. App nay có [[sofa2|SOFA-2]] riêng, và hai thang không thay nhau: SOFA gốc gánh định nghĩa Sepsis-3, SOFA-2 mô tả hồi sức hiện nay với vận mạch mới, ECMO và điều trị sảng. App cũng bỏ dải màu tổng 2/7/12 tự tạo, vì bảng gốc không có dải nào như vậy.",
-  "compare": "[[news2|NEWS2]] cảnh báo sớm bằng sinh hiệu, [[qsofa|qSOFA]] nhắc tiên lượng tại giường, SOFA mô tả suy cơ quan sau xét nghiệm. Trong lòng SOFA đã có [[pf|P/F]], [[map|MAP]], [[gcs|GCS]] và creatinine, nên nó là bản tóm tắt, không phải bằng chứng thêm bên cạnh chính các thành phần ấy.",
-  "together": "Trong nhiễm khuẩn nặng, [[news2|NEWS2]] nhận diện và theo dõi sát, [[qsofa|qSOFA]] nhắc nhanh khi chưa có máu, rồi SOFA khi đủ xét nghiệm mới đặt tên suy cơ quan và làm mốc so với nền. Từ đó các thang thành phần lại cần thiết theo hướng ngược lại: [[abg|khí máu]] và [[pf|P/F]] giải thích điểm hô hấp, [[kdigo_aki|KDIGO AKI]] phân độ thận tinh hơn ngưỡng creatinine tuyệt đối của SOFA, [[curb65|CURB-65]] khung hóa nguồn phổi. Điểm cần dạy rõ là biến dùng chung: SOFA chứa P/F, MAP và vận mạch, GCS, creatinine và nước tiểu, còn qSOFA về tinh thần nằm trong nó. Cộng SOFA với qSOFA với NEWS2 thành một “tổng mức nặng” là đếm tri giác và huyết áp ba lần. Bất đồng hay gặp là SOFA đứng yên mà lâm sàng xấu đi, vì lactate, nguồn nhiễm chưa kiểm soát và tưới máu mô không nằm trong bảng; hoặc SOFA tăng chỉ vì an thần làm tụt GCS. Cả hai đều đòi mở bảng ra xem cơ quan nào đổi điểm và vì sao, chứ không đòi tin tổng số hay tin ấn tượng. Ngoài app: lactate và độ thanh thải của nó, cấy máu, kiểm soát nguồn, đáp ứng với hồi sức, bệnh nền và nguyện vọng.",
-  "pitfalls": [
-   "Chấm GCS khi an thần sâu hoặc đặt nội khí quản như thể đó là não thật; dùng GCS ước tính trước an thần nếu biết, và ghi rõ.",
-   "Quên rằng điểm hô hấp 3–4 chỉ khi có hỗ trợ hô hấp, và thuốc adrenergic tính khi đã dùng ít nhất một giờ.",
-   "Tự quy đổi vasopressin, phenylephrin hay milrinone vào bảng 1996; chúng không có trong bảng và app không chấm.",
-   "Giả định nền 0 ở người bệnh thận mạn hay xơ gan, rồi gọi điểm mạn tính là suy cơ quan cấp của nhiễm khuẩn.",
-   "Lấy giá trị mới nhất thay vì giá trị xấu nhất trong khoảng đánh giá."
-  ],
-  "example": "P/F 150 có hỗ trợ hô hấp (3), tiểu cầu 90 (2), bilirubin 25 µmol/L (1), norepinephrin 0,08 µg/kg/phút (3), GCS 13 (1), creatinine 180 µmol/L (2): SOFA 12. Con số hữu ích nhất không phải 12 mà là bản đồ sáu cơ quan phía sau nó, và ngày mai nó đi về đâu.",
-  "refs": [
-   "Vincent JL và cộng sự. The SOFA score to describe organ dysfunction/failure. Intensive Care Med. 1996;22:707–710. DOI: 10.1007/BF01709751",
-   "Ferreira FL và cộng sự. Serial evaluation of the SOFA score to predict outcome in critically ill patients. JAMA. 2001;286:1754–1758.",
-   "Singer M và cộng sự. The Third International Consensus Definitions for Sepsis and Septic Shock (Sepsis-3). JAMA. 2016;315:801–810."
-  ]
- },
- "sofa2": {
-  "essence": "SOFA-2 cập nhật cách mô tả suy sáu cơ quan cho phòng hồi sức hiện nay: vận mạch ngoài bảng 1996, ECMO, thay thế thận, điều trị sảng và tỷ số S/F đều có chỗ đứng. Nó là thước mô tả và theo dõi, không phải định nghĩa nhiễm khuẩn huyết và không phải máy dự báo tử vong cho một người.",
-  "origin": "SOFA gốc năm 1996 vẫn làm việc đáng ngạc nhiên, nhưng nó mô tả thực hành của thời đó: dopamin chiếm chỗ trung tâm, vasopressin không tồn tại trong bảng, và tiểu cầu cắt ở những mốc khó khớp thực hành nay. SOFA-2 (Moreno và cộng sự, 2025) được xây và thẩm định trên dữ liệu hồi sức hiện đại, giữ cấu trúc sáu cơ quan 0–4 để người đọc không phải học lại toàn bộ.",
-  "role": "Dùng SOFA-2 để mô tả mức suy cơ quan và quỹ đạo theo ngày, chấm mức cao nhất trong 24 giờ. Định nghĩa nhiễm khuẩn huyết của Sepsis-3 vẫn dựa trên [[sofa|SOFA gốc]] tăng ít nhất 2 so với nền, nên app giữ cả hai và không hoán đổi điểm. App cũng không quy tổng điểm ra phần trăm tử vong hay dải màu điều trị.",
-  "reading": "Mức tim mạch là chỗ dễ sai nhất. Norepinephrin phải quy theo base — 1 mg base bằng 2 mg bitartrate monohydrate — nên nhãn lọ thuốc quyết định bạn đang ở 0,15 hay 0,3 µg/kg/phút. Thuốc vận mạch đi kèm nâng một mức, dopamin đơn độc cắt tại 20 và 40, hỗ trợ cơ học là 4. Khi điều trị bị giới hạn có chủ ý, tim mạch chấm theo MAP đạt được (≥70, 60–69, 50–59, 40–49, <40) để quyết định giới hạn không làm điểm trông nhẹ đi. An thần thì dùng GCS trước an thần, và S/F chỉ khi SpO₂ dưới 98%.",
-  "compare": "[[sofa|SOFA gốc]] gánh định nghĩa, SOFA-2 gánh mô tả hiện nay; cùng một người thường ra hai tổng khác nhau và điều đó không phải lỗi. [[news2|NEWS2]] nhanh hơn và không cần xét nghiệm, hợp cho sàng lọc và theo dõi sát, còn [[qsofa|qSOFA]] chỉ là lời nhắc tại giường.",
-  "together": "Chuỗi nhiễm khuẩn bắt đầu bằng [[news2|NEWS2]] và nghi ngờ lâm sàng, không bắt đầu bằng bất kỳ SOFA nào. Khi đã có máu và khí máu, [[sofa|SOFA gốc]] trả lời câu hỏi định nghĩa Sepsis-3, rồi SOFA-2 theo dõi suy cơ quan qua các ngày hồi sức vì nó nhìn thấy vận mạch, ECMO và thay thế thận của thực hành nay. [[pf|P/F]] và [[abg|khí máu]] giải thích điểm hô hấp, [[kdigo_aki|KDIGO AKI]] phân độ thận tinh hơn, [[map|MAP]] đặt mục tiêu ban đầu trong sốc nhiễm khuẩn. Biến dùng chung rất nhiều: P/F, MAP, GCS và creatinine nằm trong cả hai SOFA, nên hai tổng cùng cao không phải hai bằng chứng độc lập. Bất đồng đáng đọc là SOFA-2 cao hơn hẳn SOFA gốc vì vasopressin, sảng hay thay thế thận — đó là thông tin về điều trị hiện nay, không phải bệnh nặng thêm trong một giờ. Ngoài app còn cần lactate, đổ đầy mao mạch, nguồn nhiễm và kiểm soát nguồn, đáp ứng hồi sức và nguyện vọng người bệnh.",
-  "pitfalls": [
-   "Dùng SOFA-2 thay SOFA gốc trong định nghĩa Sepsis-3.",
-   "Chấm norepinephrin theo muối bitartrate mà không quy về base, làm liều trông gấp đôi.",
-   "Chấm GCS lúc đang an thần sâu thay vì GCS trước an thần.",
-   "Quên thuốc vận mạch đi kèm, vốn nâng mức tim mạch lên một bậc.",
-   "Quy tổng điểm ra phần trăm tử vong cho gia đình."
-  ],
-  "example": "Norepinephrin base 0,15 µg/kg/phút một mình là tim mạch mức 2; thêm vasopressin thì thành mức 3, dù liều norepinephrin không đổi. Nếu lọ thuốc ghi bitartrate và bạn quên quy đổi, cùng một bơm tiêm có thể bị chấm thành mức 3 hay 4 một cách âm thầm.",
-  "refs": [
-   "Moreno R và cộng sự. SOFA-2. JAMA Network Open. 2025;8(10):e2545040.",
-   "Vincent JL và cộng sự. The SOFA score to describe organ dysfunction/failure. Intensive Care Med. 1996;22:707–710.",
-   "Singer M và cộng sự. Sepsis-3. JAMA. 2016;315:801–810."
-  ]
- },
- "abg": {
-  "essence": "Khí máu không phải một thang điểm mà là một bài toán sinh lý có trình tự. pH chỉ nói máu toan hay kiềm; bù trừ kỳ vọng nói quá trình còn lại có đáp ứng đúng mức không, anion gap và delta lật ra quá trình ẩn, A–a lo phần oxy hóa. Bỏ bước nào cũng để lại một loại rối loạn vô hình.",
-  "origin": "Các quy tắc bù trừ đến từ nghiên cứu sinh lý về rối loạn đơn thuần; Berend và cộng sự (NEJM 2014) hệ thống hóa cách tiếp cận mà app đi theo. Vì vậy công thức kém tin cậy ở rối loạn mạn nặng. Dung sai ±2 và 10% cho nhất quán là lựa chọn của app, không phải ngưỡng của Berend.",
-  "role": "Trình tự đúng gồm năm bước. Một, nhất quán nội tại — chủ yếu bắt lỗi nhập tay và nhầm mmHg với kPa, vì máy tự tính HCO₃⁻. Hai, rối loạn nguyên phát, kể cả khi pH bình thường. Ba, bù trừ kỳ vọng so với thực đo. Bốn, anion gap hiệu chỉnh albumin, rồi delta khi gap cao. Năm, A–a khi thở khí trời, P/F khi đã thở oxy. Khí máu phân loại quá trình; nó không chẩn đoán nguyên nhân, không tự chỉ định đặt nội khí quản hay lọc máu.",
-  "reading": "Bù trừ luôn cùng chiều với rối loạn nguyên phát và không sửa hết pH, trừ kiềm hô hấp mạn. Đây là chỗ bỏ sót hỗn hợp phổ biến nhất: PaCO₂ “bình thường” 40 mmHg trong toan chuyển hóa nặng khiến người đọc yên tâm, trong khi Winter đòi khoảng 23 — tức có thêm toan hô hấp, thường là mệt cơ hô hấp. Thời gian cũng thuộc diễn giải: bù hô hấp cần 12–24 giờ, bù thận 2–5 ngày, nên lệch sớm chưa chắc là hỗn hợp. Delta cũng vậy: gap cao mà HCO₃⁻ giảm ít nghĩa là kiềm chuyển hóa đang che một phần toan. Khoảng pH 7,35–7,45 là quy ước tại giường của app; Berend dùng khoảng chặt hơn, nên ca sát biên có thể được gọi khác nhau giữa hai quy ước mà sinh lý không đổi.",
-  "compare": "[[pf|Tỷ số P/F]] và A–a cùng nói về oxy hóa nhưng ở hai điều kiện: A–a chỉ có mốc theo tuổi khi thở khí trời, trên oxy bổ sung nó tự rộng ra nên app chuyển sang P/F. [[osm_ag|Anion gap và áp lực thẩm thấu]] trong app là cùng phép tính gap đặt cạnh câu hỏi ngộ độc thẩm thấu, còn [[sofa|SOFA]] chỉ lấy từ khí máu mỗi P/F và bỏ toàn bộ phần toan kiềm.",
-  "together": "Khí máu thường bước vào sau khi [[news2|NEWS2]] hoặc lâm sàng báo động về hô hấp hay tưới máu, và nó trả lời đồng thời hai câu hỏi mà các thang khác tách ra: thông khí–toan kiềm, và oxy hóa qua [[pf|P/F]]. Từ đó, toan chuyển hóa dẫn sang [[osm_ag|anion gap và áp lực thẩm thấu]] cùng [[kdigo_aki|KDIGO AKI]] nếu thận là nghi phạm, tăng CO₂ dẫn sang bệnh cảnh COPD và [[gold|GOLD]] cùng mục tiêu oxy, còn suy hô hấp trong nhiễm khuẩn thì nhập vào [[sofa|SOFA]] và [[curb65|CURB-65]]. Biến dùng chung cần nhìn rõ: P/F của khí máu chính là điểm hô hấp của SOFA, SpO₂ của NEWS2 là bản mờ của cùng tình trạng oxy hóa, và creatinine đứng sau cả AKI lẫn điểm thận. Vì vậy khí máu xấu cộng SOFA cao cộng NEWS2 cao không phải ba bằng chứng độc lập về phổi. Bất đồng điển hình là SpO₂ đẹp trên oxy mà PaCO₂ và pH đang xấu đi, vì máy đo bão hòa không nhìn thấy thông khí; hoặc pH bình thường trong khi delta cho thấy hai quá trình lớn đang triệt tiêu nhau. Cả hai đều là lý do khí máu tồn tại. Mảnh ngoài app quyết định phần còn lại: lactate, ceton, glucose, thuốc và chất ngộ độc, chức năng thận, khí máu cũ để biết nền mạn, và khám công thở của người bệnh.",
-  "pitfalls": [
-   "Dừng ở pH bình thường: hai quá trình lớn ngược chiều cho pH đẹp, và chỉ bù trừ kỳ vọng cùng delta mới lật ra được.",
-   "Gọi mọi PaCO₂ thấp là bù trừ mà không tính Winter; thấp hơn khoảng Winter là thêm kiềm hô hấp, cao hơn là thêm toan hô hấp.",
-   "Quên hiệu chỉnh anion gap theo albumin — albumin thấp che mất gap cao — và quên rằng khoảng gap phụ thuộc máy xét nghiệm.",
-   "Đọc A–a trên oxy bổ sung theo mốc tuổi của khí trời, hoặc quên FiO₂ thật của kính mũi chỉ là ước lượng.",
-   "Chốt cấp trên nền mạn hay hỗn hợp từ một khí máu đơn độc, không có khí máu cũ; hoặc tin mẫu tĩnh mạch, mẫu để lâu như mẫu động mạch chuẩn."
-  ],
-  "example": "pH 7,34, PaCO₂ 34 mmHg, HCO₃⁻ 18, natri 140, clo 94 mmol/L. Winter đòi 35 ± 2 nên thông khí có vẻ bù thích hợp, và nhiều người dừng ở đó. Nhưng anion gap 28, delta gap +10: một kiềm chuyển hóa đang che phần lớn toan tăng anion gap, đúng hình ảnh nôn nhiều kèm nhiễm toan ceton. Ví dụ ngược lại cũng đáng nhớ: HCO₃⁻ 10 mà PaCO₂ 40 cho pH 7,02, vì Winter chỉ cho phép 21–25.",
-  "refs": [
-   "Berend K, de Vries APJ, Gans ROB. Physiological approach to assessment of acid-base disturbances. N Engl J Med. 2014;371:1434–1445. DOI: 10.1056/NEJMra1003327",
-   "Rastegar A. Use of the deltaAG/deltaHCO3 ratio in the diagnosis of mixed acid-base disorders. J Am Soc Nephrol. 2007;18:2429–2431.",
-   "Figge J và cộng sự. The role of serum proteins in acid-base equilibria. J Lab Clin Med. 1991;117:453–467."
-  ]
- },
- "nihss": {
-  "essence": "NIHSS biến khám thần kinh thành một con số mô tả khiếm khuyết đang có, không phải thể tích nhồi máu, vị trí tắc hay số phận của người bệnh. Trọng số của nó nghiêng về tuần hoàn trước và bán cầu ưu thế: vận động, ngôn ngữ, vận nhãn được nhiều điểm, còn chóng mặt, nuốt khó, thất điều thân mình gần như không có chỗ.",
-  "origin": "Brott và cộng sự công bố thang năm 1989 để các thử nghiệm điều trị đột quỵ cấp có cùng một ngôn ngữ khám. Họ kiểm tra đồng thuận trên 24 người, đối chiếu tổn thương và kết cục ở 65 người. Thực hành nay khác xa bối cảnh ấy, vì tiêu sợi huyết và lấy huyết khối đã làm thay đổi diễn biến tự nhiên mà điểm ban đầu từng dự báo.",
-  "role": "Thang trả lời câu hỏi “khiếm khuyết hiện nặng đến đâu và đang đổi theo hướng nào”. Nó là một tiêu chí số khi xét lấy huyết khối, nhưng không chẩn đoán hay quyết định điều trị. Với tiêu sợi huyết, AHA/ASA 2026 xét khiếm khuyết có gây tàn phế hay không, nên app cố ý không đặt luật ngưỡng NIHSS. Khiếm khuyết nhẹ nhưng không gây tàn phế thì tiêu sợi huyết tĩnh mạch là COR 3, tức không nên dùng thường quy. Bảng ví dụ để bàn tại giường, không phải bảng nguyên văn: thường gây tàn phế dù điểm thấp gồm mất ngôn ngữ, bán manh, yếu chi làm mất khả năng đi lại hay tự chăm sóc, mất chú ý nửa bên nặng và thất điều làm không đi được; thường không gây tàn phế gồm cảm giác đơn thuần, nói khó nhẹ đơn độc và yếu mặt nhẹ. Câu hỏi quyết định vẫn là khiếm khuyết này có lấy mất chức năng người bệnh coi trọng hay không — một nghệ sĩ dương cầm và một người khác không mất cùng một thứ. Cửa sổ tiêu sợi huyết mở rộng có ba đường hình ảnh riêng: 4,5–9 giờ có bất tương hợp tưới máu (COR 2a), không rõ giờ hay thức giấc với bất tương hợp DWI–FLAIR, và thức giấc hay không rõ giờ xét bằng tưới máu. Tiêu chí hình ảnh chi tiết và bản hiệu đính Stroke 2026 chưa được đối chiếu toàn văn.",
-  "reading": "Các dải 1–4, 5–15, 16–20, 21–42 chỉ là quy ước giảng dạy. Chênh 1–2 điểm giữa hai người chấm, nhất là ở cảm giác, liệt mặt hay mất chú ý, thường nằm trong nhiễu; thay đổi lớn hơn, lặp lại cùng hướng và kèm dấu hiệu mới mới đáng tin là diễn biến thật. Luôn ghi thời điểm và bối cảnh an thần.",
-  "compare": "[[race|RACE]] và [[lams|LAMS]] rút vài mục của NIHSS để sàng lọc trước viện, đổi độ chi tiết lấy tốc độ. [[gcs|GCS]] chỉ theo ý thức, nên người liệt và mất ngôn ngữ vẫn có thể gần bình thường.",
-  "together": "Một quyết định tái tưới máu hoàn chỉnh không bao giờ chỉ gồm NIHSS. Trước viện, [[race|RACE]] hoặc [[lams|LAMS]] giúp nghi tắc mạch lớn và chọn nơi đến, còn đường huyết mao mạch, đối chiếu qua [[glucose|đường huyết]] trong app, loại trừ giả đột quỵ do hạ đường huyết. Tại cấp cứu, NIHSS định lượng khiếm khuyết, [[mrs|mRS nền]] cho biết người bệnh sống ra sao trước cơn này, và chỉ sau CT mới có [[aspects|ASPECTS]] ở tuần hoàn trước hoặc [[pc_aspects|pc-ASPECTS]] ở thân nền. [[gcs|GCS]] đi song song khi tri giác giảm vì còn câu hỏi đường thở. Các mốc 2026 trong app luôn là bộ điều kiện: ví dụ thân nền cần đồng thời NIHSS ≥ 10, mRS nền 0–1 và pc-ASPECTS ≥ 6 trong 24 giờ. Cần nhớ RACE và LAMS lấy chính các mục NIHSS, nên chúng đồng thuận với NIHSS không phải bằng chứng độc lập. Khi NIHSS cao mà ASPECTS còn tốt, hãy nghĩ lõi còn nhỏ so với khiếm khuyết, hoặc chấm CT quá sớm; ngược lại NIHSS thấp mà ASPECTS thấp gợi tổn thương đã hình thành ở vùng thang khám ít chạm tới, hay thời gian khởi phát thật dài hơn lời kể. Cả hai đều đòi hỏi kiểm tra thời gian và hình ảnh mạch, không phải chọn thang “thắng”. Ngoài app còn thiếu lần cuối còn bình thường, CTA/tưới máu, chống chỉ định, huyết áp, thuốc chống đông và mong muốn của người bệnh, gia đình.",
-  "pitfalls": [
-   "Coi UN là 0; điểm thật có thể cao hơn, phải ghi lý do.",
-   "Chấm khi đang an thần hoặc ngay sau co giật rồi coi đó là độ nặng của nhồi máu.",
-   "Yên tâm với điểm thấp ở tuần hoàn sau, dù người bệnh nuốt sặc, thất điều nặng hoặc nhìn đôi.",
-   "Gợi ý hoặc quay lại sửa; phiếu yêu cầu chấm lần thử đầu.",
-   "Mặc định người nội khí quản mất ngôn ngữ toàn bộ, thay vì áp dụng quy tắc riêng."
-  ],
-  "example": "Người tỉnh, lệch mắt một phần, liệt mặt một phần, tay phải 3, chân phải 2, cảm giác 1, mất ngôn ngữ nặng 2, nói khó 1, câu hỏi 2 và mệnh lệnh 1: app cho NIHSS 15/42. Mất ngôn ngữ và liệt mới là thứ gây tàn phế ở đây.",
-  "refs": [
-   "Brott T và cộng sự. Measurements of acute cerebral infarction. Stroke. 1989;20:864–870.",
-   "Phiếu chấm NIH Stroke Scale, NINDS, bản sửa 2003.",
-   "Prabhakaran S và cộng sự. 2026 Guideline for the Early Management of Acute Ischemic Stroke. Stroke. 2026;57(8):e316–e436."
-  ]
- },
  "gcs": {
   "essence": "Glasgow mô tả mức ý thức qua ba đáp ứng quan sát được: mở mắt, lời nói và vận động tốt nhất. Nó không đo tổn thương khu trú, áp lực nội sọ hay khả năng hồi phục. Nhiều tổ hợp cho cùng một tổng, nên ba thành phần mới là thông tin lâm sàng.",
   "origin": "Teasdale và Jennett ở Glasgow công bố thang năm 1974, chủ yếu từ nhu cầu theo dõi chấn thương sọ não bằng ngôn ngữ chung thay cho những từ như “lơ mơ” hay “sững sờ”. Bản gốc chưa tách hai kiểu gập như bản 15 điểm nay dùng. Việc thang lan sang đột quỵ và hồi sức là mở rộng về sau, nên các dải nhẹ, vừa, nặng không nên mang nguyên xi ra mọi bối cảnh.",
@@ -1037,87 +797,6 @@ const LEARN = {
   "refs": [
    "Teasdale G, Jennett B. Assessment of coma and impaired consciousness: a practical scale. Lancet. 1974;2(7872):81–84.",
    "Teasdale G và cộng sự. The Glasgow Coma Scale at 40 years. Lancet Neurology. 2014;13:844–854."
-  ]
- },
- "race": {
-  "essence": "RACE là bộ lọc trước viện để nghi tắc mạch lớn tuần hoàn trước trong ít phút, không phải chẩn đoán tắc mạch và cũng không phải NIHSS rút gọn cho mọi mục đích. Năm mục của nó chọn những dấu hiệu dự báo tốt nhất, nên điểm cao làm tăng xác suất, còn điểm thấp không xóa được đột quỵ.",
-  "origin": "Pérez de la Ossa và cộng sự ở Catalonia xây thang từ 654 người nhồi máu não cấp, rồi nhân viên cấp cứu đã huấn luyện kiểm chứng tiến cứu ngoài hiện trường ở 357 người; bài đăng trên Stroke năm 2014. Tắc mạch lớn có ở 21% đoàn hệ kiểm chứng. Tỷ lệ nền và huấn luyện khác theo địa phương, nên hiệu năng tại chỗ không tự động giống bài gốc.",
-  "role": "Câu hỏi của RACE rất thực dụng: nên kích hoạt quy trình và chuyển thẳng nơi có can thiệp, hay dừng ở cơ sở gần hơn? Quyết định còn phụ thuộc thời gian khởi phát, quãng đường, khả năng tiêu sợi huyết tại chỗ và quy trình vùng. Điểm không phân biệt xuất huyết với nhồi máu, và không thay CTA khi đã tới viện. Guideline không chọn một thang trước viện cụ thể nào; ngưỡng chuyển tuyến thuộc quy trình của vùng, nơi quãng đường và năng lực cơ sở nhận quyết định nhiều không kém độ chính xác của thang.",
-  "reading": "Ở ngưỡng ≥ 5, nghiên cứu gốc cho độ nhạy 0,85, đặc hiệu 0,68, giá trị dự báo dương chỉ 0,42 và âm 0,94. Nói thẳng ra, khoảng sáu trong mười người đạt ngưỡng không có tắc mạch lớn. Đoàn hệ bên ngoài thường khiêm tốn hơn; đừng hứa hiệu năng địa phương.",
-  "compare": "So với [[lams|LAMS]] thuần vận động, RACE thêm lệch đầu/mắt và mất ngôn ngữ hoặc mất nhận thức, nên bắt được hội chứng vỏ não tốt hơn nhưng cần huấn luyện nhiều hơn. So với [[nihss|NIHSS]], nó nhanh hơn và thô hơn. Chọn thang nào trước viện là bài toán hệ thống, không phải lòng trung thành với một con số.",
-  "together": "RACE mở đầu chuỗi chứ không kết thúc nó. Tại hiện trường, điểm đi cùng đường huyết để loại trừ giả đột quỵ, thời gian lần cuối còn bình thường và [[gcs|GCS]] nếu tri giác giảm; mục tiêu lúc ấy chỉ là chọn đích đến và báo trước. Tới viện, [[nihss|NIHSS]] thay vai trò định lượng khiếm khuyết, [[mrs|mRS nền]] cho biết chức năng trước cơn, rồi CT/CTA mới xác nhận tắc mạch và cho [[aspects|ASPECTS]] hoặc [[pc_aspects|pc-ASPECTS]]. Cần nhớ RACE rút từ chính các mục NIHSS, nên hai điểm cùng cao không phải bằng chứng độc lập, chỉ là cùng một khám được chấm hai lần. Bất đồng mới đáng suy nghĩ: RACE dương mà NIHSS thấp có thể do khiếm khuyết cải thiện trên đường đi, co giật rồi liệt Todd, xuất huyết, hoặc chấm mất ngôn ngữ quá tay; RACE thấp mà NIHSS cao thường lộ điểm mù tuần hoàn sau hay khiếm khuyết ngoài năm mục. Câu hỏi tiếp theo luôn là thời gian có đáng tin không và mạch có tắc thật không. Ngoài app còn thiếu quãng đường và năng lực cơ sở nhận, hình ảnh mạch/tưới máu, chống chỉ định tiêu sợi huyết, huyết áp, thuốc chống đông, đường huyết thật và nguyện vọng người bệnh.",
-  "pitfalls": [
-   "Cộng cả mất ngôn ngữ lẫn mất nhận thức, biến tối đa 9 thành 11; bên liệt quyết định chỉ chấm một mục.",
-   "Coi ≥ 5 là đã có tắc mạch lớn, quên giá trị dự báo dương thấp của nghiên cứu gốc.",
-   "Dùng điểm thấp để loại trừ tắc thân nền, vùng thang vốn dễ bỏ sót.",
-   "Chấm mất ngôn ngữ ở người điếc, không cùng ngôn ngữ hoặc đang lơ mơ mà không ghi bối cảnh.",
-   "Trì hoãn khởi hành để chấm thật đẹp; thang này sinh ra để tiết kiệm thời gian."
-  ],
-  "example": "Liệt phải với mặt 2, tay 2, chân 1, lệch đầu/mắt 1 và mất ngôn ngữ 2: app cho RACE 8/9. Đó là lý do tốt để báo trước và cân nhắc chuyển thẳng theo quy trình vùng, nhưng CTA mới nói được mạch nào tắc, hay đây có phải nhồi máu không.",
-  "refs": [
-   "Pérez de la Ossa N và cộng sự. Design and validation of a prehospital stroke scale to predict large arterial occlusion: the RACE scale. Stroke. 2014;45(1):87–91.",
-   "Kobayashi A và cộng sự. European Academy of Neurology and European Stroke Organization consensus on pre-hospital management of stroke. European Journal of Neurology. 2018;25:425–433."
-  ]
- },
- "lams": {
-  "essence": "LAMS nén khám vận động thành ba mục: xệ mặt, trôi tay và sức nắm. Nó đo độ nặng vận động bên yếu hơn để nghi tắc mạch lớn, không đo ngôn ngữ, chú ý, thị trường hay ý thức. Sự đơn giản là ưu điểm thật tại hiện trường, và cũng là toàn bộ giới hạn của nó.",
-  "origin": "Thang tách ra từ Los Angeles Prehospital Stroke Screen; Llanes và cộng sự mô tả việc dùng trước viện năm 2004. Nazliel và cộng sự năm 2008 kiểm tra ngưỡng ở 119 người nhồi máu tuần hoàn trước trong 12 giờ, khám tại cấp cứu, với tắc mạch lớn còn tồn tại ở 62%. Tỷ lệ nền cao và bối cảnh trong viện ấy giải thích vì sao con số gốc đẹp hơn thực địa.",
-  "role": "LAMS giúp quyết định kích hoạt quy trình và chọn nơi chuyển khi thời gian, nhân lực huấn luyện hoặc điều kiện hiện trường không cho phép thang dài hơn. Nó không chẩn đoán đột quỵ, không phân biệt xuất huyết, và không đủ để loại ai khỏi hình ảnh mạch. Quy trình vùng, quãng đường và thời gian khởi phát vẫn gánh phần lớn quyết định. Guideline không chọn một thang trước viện cụ thể nào; ngưỡng chuyển tuyến thuộc quy trình của vùng, nơi quãng đường và năng lực cơ sở nhận quyết định nhiều không kém độ chính xác của thang.",
-  "reading": "Ngưỡng là ≥ 4, không phải > 4. Trong nghiên cứu Nazliel, ngưỡng này cho độ nhạy 0,81 và đặc hiệu 0,89, nhưng xác thực trước viện khiêm tốn hơn, độ nhạy khoảng 0,68–0,76 theo ghi chú đã đối chiếu trong app. Vì thang chỉ có sáu mức, một mục chấm khác đi đã có thể đẩy người bệnh qua ngưỡng; đừng coi 3 và 4 là hai loài bệnh.",
-  "compare": "[[race|RACE]] thêm chân, lệch đầu/mắt và một mục vỏ não, nên giàu thông tin hơn nhưng cần huấn luyện hơn. [[nihss|NIHSS]] là khám đầy đủ tại viện. LAMS thắng ở tốc độ và dễ dạy; nó thua ở mọi hội chứng mà vận động tay không kể hết câu chuyện.",
-  "together": "Chuỗi bắt đầu bằng LAMS và đường huyết tại hiện trường, kèm [[gcs|GCS]] nếu người bệnh không tỉnh hẳn, vì đường thở đi trước phân loại mạch. Điểm ≥ 4 hỗ trợ báo trước và chuyển theo quy trình tắc mạch lớn của vùng, nhưng khi tới viện [[nihss|NIHSS]] mới định lượng khiếm khuyết, [[mrs|mRS nền]] đặt cơn này trên nền chức năng cũ, và CT/CTA xác nhận chẩn đoán trước khi [[aspects|ASPECTS]] hay [[pc_aspects|pc-ASPECTS]] có ý nghĩa. LAMS và NIHSS dùng chung khám mặt và tay, nên chúng khớp nhau không xác nhận thêm điều gì độc lập. Bất đồng thường chỉ đúng điểm mù: LAMS thấp mà NIHSS cao hãy nghĩ tuần hoàn sau, mất ngôn ngữ hay mất chú ý chiếm ưu thế, hoặc chân yếu hơn tay nhiều; LAMS cao mà NIHSS thấp gợi cải thiện trên đường đi, liệt Todd sau co giật, xuất huyết, hoặc đau và chấn thương làm sức nắm trông tệ hơn. Việc cần làm là kiểm tra lại thời gian, đường huyết và hình ảnh, không phải tuyên bố thang nào thắng. Ngoài app vẫn thiếu lần cuối còn bình thường, CTA/tưới máu, chống chỉ định tiêu sợi huyết, huyết áp, thuốc chống đông, năng lực nơi nhận và nguyện vọng của người bệnh, gia đình.",
-  "pitfalls": [
-   "Dùng ngưỡng > 4 như một số tờ hướng dẫn in sai, bỏ sót đúng nhóm điểm 4.",
-   "Chấm bên khỏe hoặc trung bình hai bên, thay vì bên yếu hơn.",
-   "Để đau vai, gãy xương, viêm khớp hay không hiểu mệnh lệnh giả dạng yếu cơ.",
-   "Yên tâm khi điểm thấp ở người chóng mặt, thất điều, nhìn đôi hoặc mất ngôn ngữ đơn độc.",
-   "Coi điểm cao là chỉ định can thiệp, trong khi chưa có CT loại trừ xuất huyết."
-  ],
-  "example": "Xệ mặt 1, tay rơi nhanh 2, sức nắm yếu 1: app cho LAMS 4/5, đúng ngưỡng gợi ý tắc mạch lớn. Ví dụ này cũng cho thấy vì sao in sai thành > 4 là lỗi có hậu quả, vì người bệnh này sẽ bị xếp xuống nhóm dưới ngưỡng.",
-  "refs": [
-   "Llanes JN và cộng sự. The Los Angeles Motor Scale. Prehospital Emergency Care. 2004;8:46–50.",
-   "Nazliel B và cộng sự. A brief prehospital stroke severity scale identifies persisting large arterial occlusions. Stroke. 2008;39:2264–2267."
-  ]
- },
- "aspects": {
-  "essence": "ASPECTS là bản đồ mười vùng của thay đổi thiếu máu sớm trong lãnh thổ động mạch não giữa, không phải thể tích lõi tính bằng mL. Mỗi vùng mất tối đa một điểm dù tổn thương chiếm một góc nhỏ hay cả vùng, và các vùng vốn không bằng nhau về thể tích lẫn chức năng.",
-  "origin": "Barber và cộng sự ở Alberta công bố thang trên Lancet năm 2000, thay cho luật “một phần ba MCA” mơ hồ trước tiêu sợi huyết. Họ chấm tiến cứu CT của 203 người được alteplase trong 3 giờ, phân tích 156 người thiếu máu tuần hoàn trước. Đồng thuận gốc khá tốt khi người đọc biết bán cầu tổn thương, nhưng đó là nhóm phát triển thang; thực hành thường ngày, nhất là rất sớm, kém chắc chắn hơn.",
-  "role": "Thang trả lời “tổn thương sớm đã lan tới đâu trên CT này” để mô tả lõi và đối chiếu tiêu chí can thiệp. Nó không cho biết mạch có tắc không, mô còn cứu được bao nhiêu, hay người bệnh có nên can thiệp không. Vị trí tắc, thời gian, khiếm khuyết, chức năng nền, tuổi, hiệu ứng khối và nguyện vọng vẫn là các mảnh riêng.",
-  "reading": "Mười là chưa thấy thay đổi sớm, không phải không có nhồi máu. Chênh một điểm giữa hai người đọc rất thường gặp, đặc biệt ở đảo và hạch nền trong giờ đầu; chênh nhiều điểm hoặc bất đồng ở vùng vỏ rộng mới đáng dừng lại xem kỹ cửa sổ ảnh. CT càng sớm càng dễ cao giả yên tâm.",
-  "compare": "[[pc_aspects|pc-ASPECTS]] làm việc tương tự ở tuần hoàn sau nhưng trọng số khác hẳn, thân não trừ hai mỗi cấu trúc. [[nihss|NIHSS]] đo khiếm khuyết, ASPECTS đo dấu vết trên ảnh; hai thứ tương quan nhưng không hoán đổi. ASPECTS trên DWI hay tưới máu cũng không tự động bằng điểm CT không thuốc.",
-  "together": "ASPECTS chỉ xuất hiện giữa chuỗi, sau khi [[race|RACE]] hoặc [[lams|LAMS]] đã đưa người bệnh tới đúng nơi, đường huyết đã loại trừ giả đột quỵ và [[nihss|NIHSS]] đã nói khiếm khuyết nặng đến đâu. CT không thuốc cho ASPECTS, CTA cho vị trí tắc, [[mrs|mRS nền]] cho chức năng trước cơn, còn [[gcs|GCS]] theo dõi tri giác và đường thở. Mốc 2026 trong app là bộ điều kiện chứ không phải cửa sập một điểm: ICA/M1 trong 6 giờ với NIHSS ≥ 6, mRS 0–1, ASPECTS 3–10 là COR 1; lõi lớn 3–5 ở 6–24 giờ cần người chọn lọc dưới 80 tuổi, không hiệu ứng khối đáng kể; 0–2 trong 6 giờ chỉ là hợp lý ở người chọn lọc, COR 2a. Bất đồng lâm sàng, hình ảnh rất đáng nghe. NIHSS cao mà ASPECTS còn tốt có thể là lõi nhỏ, tắc gần và nhiều mô đang nguy, hoặc đơn giản CT quá sớm. NIHSS thấp mà ASPECTS thấp gợi tổn thương đã rõ ở vùng ít điểm khám, khiếm khuyết đã cải thiện, hay thời gian thật dài hơn lời kể. Câu hỏi tiếp là CTA/tưới máu và mốc thời gian đáng tin. Ngoài app còn thiếu lần cuối còn bình thường, chống chỉ định, huyết áp, thuốc chống đông, giải phẫu mạch và mong muốn của người bệnh, gia đình. Các mốc hay bị bỏ sót: ICA/M1 ở 6–24 giờ với ASPECTS ≥6, NIHSS ≥6 và mRS nền 0–1 là COR 1 mà không bắt buộc tưới máu; mRS nền 2 trong 6 giờ là COR 2a và 3–4 là COR 2b; M2 chi phối là COR 2a còn mạch xa là COR 3. Hướng dẫn Bộ Y tế là 5331/QĐ-BYT 2020, nên đừng ghi các mốc 2026 này là theo Bộ Y tế.",
-  "pitfalls": [
-   "Trừ điểm cho tổn thương cũ, leukoaraiosis hay nhiễu ảnh, nhất là khi không so với bán cầu bên kia.",
-   "Chấm quá sớm rồi coi 10 điểm là bằng chứng không có nhồi máu.",
-   "Giữ luật cũ “dưới 6 thì loại lấy huyết khối”, trong khi mốc lõi lớn đã thay đổi.",
-   "Trộn điểm DWI, ảnh nguồn CTA và CT không thuốc như thể cùng một phép đo.",
-   "Để một điểm bất đồng giữa hai người đọc quyết định thay cho toàn bộ bối cảnh."
-  ],
-  "example": "Bán cầu trái mất L, I, M1, M2, M4 và M5: app cho ASPECTS 4/10, thuộc lõi lớn 3–5. Theo mốc 2026 đã ghi trong app, điểm này không tự loại lấy huyết khối; nó buộc ê-kíp kiểm tra đủ tuổi, NIHSS, mRS nền, thời gian, vị trí tắc và hiệu ứng khối.",
-  "refs": [
-   "Barber PA và cộng sự. Validity and reliability of a quantitative computed tomography score. Lancet. 2000;355:1670–1674.",
-   "Sarraj A và cộng sự. SELECT2. New England Journal of Medicine. 2023;388:1259–1271.",
-   "Prabhakaran S và cộng sự. 2026 Guideline for the Early Management of Acute Ischemic Stroke. Stroke. 2026;57(8):e316–e436."
-  ]
- },
- "pc_aspects": {
-  "essence": "pc-ASPECTS đếm tổn thương thiếu máu sớm ở tuần hoàn sau theo trọng số chức năng, không theo thể tích. Trung não và cầu não mỗi cấu trúc trừ hai điểm dù chỉ một phần nhỏ bị chạm, vì vài milimét ở thân não có thể nặng hơn một vùng tiểu não rộng. Hành não không nằm trong thang, một khoảng trống cần nhớ.",
-  "origin": "Puetz và cộng sự công bố thang năm 2008 trên ảnh nguồn CTA, không phải chủ yếu CT không thuốc. Đoàn hệ tắc thân nền chỉ có 46 người; pc-ASPECTS ≥ 8 trên ảnh nguồn đi kèm kết cục tốt hơn, nhưng khoảng tin cậy rộng và đó chưa bao giờ là ngưỡng điều trị. Hố sau trên CT lại nhiều nhiễu xương, nên phép đo này mong manh hơn vẻ gọn gàng của mười điểm.",
-  "role": "Thang giúp mô tả mức tổn thương đã thấy khi cân nhắc tắc thân nền, một bệnh mà khám và CT đều dễ đánh giá thấp. Nó không xác nhận tắc mạch, không đo tuần hoàn bàng hệ và không tự quyết định lấy huyết khối. Khiếm khuyết, chức năng nền, thời gian, CTA, tình trạng tri giác và nguyện vọng phải đi cùng.",
-  "reading": "Điểm cao không biến tắc thân nền thành bệnh nhẹ; CT sớm có thể gần như sạch trong khi người bệnh đang hôn mê. Ngược lại một vệt nhiễu ở cầu não làm mất ngay hai điểm, nên bất đồng hai điểm ở thang này có thể chỉ là một quyết định đọc ảnh. Hãy nói cấu trúc nào bị trừ, không chỉ báo tổng. Đúng điểm 6 là chỗ hai hội tách nhau: AHA/ASA 2026 nhận pc-ASPECTS ≥6 trong bộ tiêu chí COR 1 (kèm NIHSS ≥10, mRS nền 0–1, trong 24 giờ; NIHSS 6–9 là COR 2b), trong khi ESO thân nền 2024 đặt vùng rõ ràng ở 7–10 và coi 0–6 là chưa đủ bằng chứng. App hiện cả hai cách đọc.",
-  "compare": "[[aspects|ASPECTS]] chia đều mười vùng MCA, còn pc-ASPECTS cố ý phạt nặng thân não và bỏ qua hành não. [[nihss|NIHSS]] cũng thiên về tuần hoàn trước, nên ở thân nền cả khám lẫn ảnh đều có điểm mù; [[gcs|GCS]] đôi khi kể đúng hơn mức đe dọa khi tri giác tụt.",
-  "together": "Chuỗi thân nền thường bắt đầu không đẹp: [[race|RACE]] hay [[lams|LAMS]] có thể thấp dù bệnh chí mạng, đường huyết loại trừ một giả đột quỵ quan trọng, còn [[gcs|GCS]] và khám đồng tử, vận nhãn, phản xạ thân não quyết định nhịp hồi sức. [[nihss|NIHSS]] vẫn cần để định lượng, [[mrs|mRS nền]] cho chức năng trước cơn, rồi CTA xác nhận tắc và pc-ASPECTS mô tả tổn thương đã thấy. Mốc AHA/ASA 2026 trong app đòi đủ ba điều kiện cho lấy huyết khối thân nền trong 24 giờ: mRS nền 0–1, NIHSS ≥ 10 và pc-ASPECTS ≥ 6, COR 1. Thiếu một mảnh không có nghĩa app ra quyết định ngược lại; nó nghĩa là trường hợp nằm ngoài bộ tiêu chí ấy và cần ê-kíp cân nhắc riêng. Bất đồng hay gặp nhất là NIHSS hay GCS rất xấu mà pc-ASPECTS còn cao, thường vì CT quá sớm hoặc nhiễu hố sau che tổn thương, và câu hỏi tiếp là CTA, ảnh nguồn hay MRI thấy gì. Ngược lại điểm ảnh thấp ở người còn tỉnh buộc kiểm tra nhiễu, tổn thương cũ và cấu trúc bị trừ. Ngoài app còn thiếu lần cuối còn bình thường, chống chỉ định, huyết áp, thuốc chống đông, bàng hệ, tưới máu và nguyện vọng của người bệnh, gia đình.",
-  "pitfalls": [
-   "Trừ thân não theo bên; bất kỳ phần nào của trung não hay cầu não cũng trừ đủ hai.",
-   "Coi nhiễu xương hố sau là giảm đậm độ cầu não, làm mất hai điểm oan.",
-   "Dùng mốc ≥ 8 của nghiên cứu gốc nhỏ như ngưỡng điều trị, thay cho bộ tiêu chí 2026.",
-   "Yên tâm với điểm cao khi người bệnh hôn mê hoặc mất phản xạ thân não.",
-   "Quên hành não không có trong thang, nên hội chứng hành não nặng vẫn có thể điểm đẹp."
-  ],
-  "example": "Tổn thương sớm ở cầu não trừ 2 và bán cầu tiểu não trái trừ 1: app cho pc-ASPECTS 7/10. Điểm qua mốc 6 của guideline, nhưng một mình nó chẳng quyết định gì; vẫn cần NIHSS, mRS nền, CTA xác nhận tắc thân nền và thời gian trong 24 giờ.",
-  "refs": [
-   "Puetz V và cộng sự. Extent of hypoattenuation on CT angiography source images in basilar artery occlusion. Stroke. 2008;39:2485–2490.",
-   "Prabhakaran S và cộng sự. 2026 Guideline for the Early Management of Acute Ischemic Stroke. Stroke. 2026;57(8):e316–e436."
   ]
  },
  "abcd2": {
@@ -1140,87 +819,42 @@ const LEARN = {
    "Fonseca AC và cộng sự. European Stroke Organisation guideline on transient ischaemic attack. European Stroke Journal. 2021;6."
   ]
  },
- "mrs": {
-  "essence": "mRS đo tàn tật và sự phụ thuộc trong đời sống, không đo độ nặng của cơn đột quỵ hay kích thước tổn thương. Nó hỏi người bệnh làm được gì và cần ai giúp, với trọng tâm thô vào đi lại và tự chăm sóc. Nhận thức, ngôn ngữ, mệt mỏi, trầm cảm thường bị nén mất.",
-  "origin": "John Rankin mô tả năm độ năm 1957 ở người trên 60 tuổi sau tai biến mạch não. Bản sửa đổi thêm độ 0 và chỉnh cách diễn đạt; van Swieten và cộng sự kiểm tra đồng thuận năm 1988. Độ 6 cho tử vong được thêm về sau để phân tích thử nghiệm, nên app để nó ở trường kết cục và không bao giờ ở mRS nền.",
-  "role": "Thang có hai công việc khác nhau mà app cố ý tách ra: mRS nền mô tả chức năng trước cơn khi xét can thiệp, mRS hiện tại hay 90 ngày mô tả kết cục. Hỏi lẫn hai thời điểm là lỗi nguy hiểm nhất, vì người đang liệt nặng sẽ trông như vốn đã tàn phế. Nó không tự cho hay từ chối điều trị. mRS nền không còn là cửa sập trong AHA/ASA 2026: nền 2 trong 6 giờ với ASPECTS ≥6 là COR 2a, nền 3–4 là COR 2b.",
-  "reading": "Ranh giới hữu ích nhất là cần trợ giúp thì ít nhất 3, không đi được nếu thiếu trợ giúp thì ít nhất 4. Chênh một độ giữa hai người chấm là chuyện thường khi chỉ dựa ấn tượng, nhất là quanh 2 và 3; phỏng vấn có cấu trúc tốt hơn. Quy ước 0–1, 0–2, 0–3 là ngôn ngữ thử nghiệm, không phải giá trị một cuộc sống.",
-  "compare": "[[nihss|NIHSS]] là ảnh chụp khiếm khuyết lúc khám, mRS là hệ quả chức năng theo thời gian; không suy cái này từ cái kia. [[gcs|GCS]] chỉ theo ý thức. Một người NIHSS thấp vì mất ngôn ngữ đơn độc vẫn có thể mất nghề và độc lập, điều chỉ mRS, dù thô, mới chạm tới.",
-  "together": "mRS nền là mảnh thường bị hỏi muộn nhất trong chuỗi tái tưới máu, dù nó nằm trong gần mọi bộ tiêu chí. [[race|RACE]] hay [[lams|LAMS]] đưa người bệnh tới viện, đường huyết loại trừ giả đột quỵ, [[nihss|NIHSS]] định lượng cơn này, CT/CTA cho [[aspects|ASPECTS]] hoặc [[pc_aspects|pc-ASPECTS]], và mRS nền trả lời câu hỏi còn lại: trước sáng nay, người này sống ra sao? Các mốc 2026 trong app thường kèm mRS nền 0–1, kể cả thân nền và lõi lớn, nhưng đó là tiêu chí của bằng chứng đã nghiên cứu, không phải phán quyết rằng người mRS 2 hay 3 không đáng cân nhắc. Khi mRS nền xấu ở người còn cửa sổ, bất đồng thật ra nằm giữa tiêu chí thử nghiệm và mục tiêu của chính người bệnh: giữ được khả năng chuyển giường, nuốt hay giao tiếp có thể là điều họ coi trọng, và câu hỏi tiếp theo thuộc về họ, gia đình và ê-kíp, không thuộc về thang. Ngược lại mRS nền 0 mà NIHSS thấp vẫn có thể là khiếm khuyết gây tàn phế nếu mất ngôn ngữ. Sau điều trị, mRS 90 ngày mới khép chuỗi, và nên đọc cạnh NIHSS diễn biến chứ không thay nó. Ngoài app còn thiếu nghề nghiệp, tay thuận, hỗ trợ tại nhà, nhận thức nền, nguyện vọng và điều người bệnh coi là kết cục chấp nhận được.",
+ "childpugh": {
+  "essence": "Child–Pugh gói mức mất bù của xơ gan vào ba xét nghiệm và hai dấu hiệu tại giường. Nó sống lâu vì cổ trướng và bệnh não gan là thứ người bệnh và gia đình nhìn thấy, nhưng cũng vì vậy mà nó là thang chủ quan nhất trong app.",
+  "origin": "Child và Turcotte dựng thang cho phẫu thuật thông cửa chủ, Pugh thay tình trạng dinh dưỡng bằng albumin và thêm thời gian prothrombin, về sau đổi sang INR. Đoàn hệ gốc là xơ gan do rượu của thập niên 1970, trước điều trị viêm gan virus và ghép gan hiện đại, nên phần trăm sống còn cũ không còn chuyển thẳng sang người bệnh hôm nay được.",
+  "role": "Nó gánh được việc xếp mức mất bù, ước lượng nguy cơ quanh phẫu thuật và can thiệp, và nói chuyện với gia đình bằng một lớp A, B hay C. Nó không gánh được thứ tự ưu tiên ghép gan, vì không chứa creatinine hay natri, và không thay tầm soát giãn tĩnh mạch hay ung thư gan.",
+  "reading": "Đọc điểm thành phần trước lớp. Tám điểm đến từ cổ trướng và albumin là người bệnh khác hẳn tám điểm đến từ INR và bilirubin, dù cùng lớp B. Ranh giới 6/7 và 9/10 nằm trong nhiễu chấm cổ trướng, nên một lớp đổi sau ba ngày lợi tiểu thường là điều trị đang làm việc chứ không phải gan hồi phục.",
+  "compare": "[[meld3|MELD 3.0]] khách quan hơn và thấy thận, nhưng mù trước cổ trướng và bệnh não. Hai thang bất đồng là thông tin, không phải lỗi: Child–Pugh cao mà MELD khiêm tốn thường nghĩa là mất bù lâm sàng trội.",
+  "together": "Đứng cùng [[meld3|MELD 3.0]] cho mức nặng, [[news2|NEWS2]] và [[gcs|GCS]] khi nghi nhiễm khuẩn hay bệnh não gan nặng. Albumin, bilirubin và INR dùng chung với MELD nên hai điểm cùng xấu không phải hai bằng chứng độc lập.",
   "pitfalls": [
-   "Chấm nền bằng tình trạng hiện tại, làm người vốn độc lập trông như không đủ tiêu chí.",
-   "Hỏi người nhà “bác có khỏe không” thay vì hỏi việc cụ thể: tự tắm, đi chợ, quản lý tiền, đi lại.",
-   "Cho độ 2 vì đi lại được, dù cần người giúp sinh hoạt; cần trợ giúp là ít nhất 3.",
-   "Bỏ qua mất ngôn ngữ, suy giảm nhận thức và trầm cảm vì chân tay trông ổn.",
-   "Coi ranh giới 0–2 của thử nghiệm là ranh giới giữa kết cục đáng sống và không."
+   "Chấm cổ trướng sau chọc tháo lượng lớn rồi tưởng gan đã tốt lên.",
+   "Dùng albumin vừa truyền hay INR sau huyết tương tươi như số nền.",
+   "Quên rằng bệnh gan ứ mật có biến thể ngưỡng bilirubin mà app không tự áp.",
+   "In phần trăm sống còn của đoàn hệ cũ cho người bệnh đang điều trị nguyên nhân."
   ],
-  "example": "Trước cơn người bệnh còn triệu chứng cũ nhưng làm mọi việc thường ngày, nền 1; ở 90 ngày cần ít trợ giúp nhưng đi lại không cần đỡ, hiện tại 3. App ghi “mRS nền 1 → hiện tại 3”.",
+  "example": "Bilirubin 120 µmol/L (3đ), albumin 24 g/L (3đ), INR 2,6 (3đ), cổ trướng vừa (3đ), bệnh não độ I–II (2đ) cho 14 điểm, lớp C. Việc sửa được trong giờ đầu là tìm yếu tố thúc đẩy, không phải bản thân lớp C.",
   "refs": [
-   "Rankin J. Cerebral vascular accidents in patients over the age of 60. Scottish Medical Journal. 1957;2:200–215.",
-   "van Swieten JC và cộng sự. Interobserver agreement for the assessment of handicap in stroke patients. Stroke. 1988;19:604–607.",
-   "Wilson JTL và cộng sự. Structured interview for the modified Rankin Scale. Stroke. 2002;33:2243–2246."
+   "Pugh RNH và cộng sự. Br J Surg. 1973;60:646–649.",
+   "Child CG, Turcotte JG. Surgery and portal hypertension. 1964."
   ]
  },
- "ich": {
-  "essence": "ICH Score gói năm yếu tố ban đầu của xuất huyết trong não tự phát thành mức độ nặng của một đoàn hệ. Nó không phải xác suất tử vong của người đang nằm trước mặt bạn, càng không phải chỉ định ngừng chăm sóc. Phần trăm là lịch sử một trung tâm, nơi rút lui điều trị góp phần tạo kết cục.",
-  "origin": "Hemphill và cộng sự xây thang năm 2001 từ 152 người tại UCSF giai đoạn 1997–1998, trước nhiều thực hành hiện nay về kiểm soát huyết áp sớm, đảo ngược chống đông và chăm sóc thần kinh tích cực. Tử vong 30 ngày đi từ 0% ở điểm 0 tới 100% ở điểm 5, nhưng điểm 5 chỉ có sáu người và không ai đạt 6. App vì vậy không bịa phần trăm cho điểm 6.",
-  "role": "Thang hữu ích để chuẩn hóa trao đổi giữa cấp cứu, hồi sức và ngoại thần kinh, và để nhận diện người cần theo dõi sát. Nó không quyết định mổ, dẫn lưu não thất hay giới hạn điều trị. Chúng cần diễn biến, bệnh nền, chống đông và nguyện vọng người bệnh, gia đình. AHA/ASA xuất huyết não 2026 (17/12/2026) và ESO/EANS 2025 cùng hướng: không dùng một điểm số đơn độc để giới hạn điều trị, và chăm sóc tích cực ít nhất 48 giờ là hợp lý trước khi bàn giới hạn trừ khi nguyện vọng đã rõ. App không gắn cấp khuyến cáo cho các câu này vì chưa xác minh được trong văn bản gốc.",
-  "reading": "Điểm 3 đi kèm 72% tử vong 30 ngày trong đoàn hệ gốc, nhưng cùng một điểm 3 có thể là người tỉnh với máu lớn, hoặc người hôn mê với máu vừa. Đây là tiên lượng tự ứng nghiệm: điểm xấu dẫn tới rút điều trị, tử vong lại khẳng định điểm. Hãy đọc từng thành phần và quỹ đạo, không chỉ tổng.",
-  "compare": "[[gcs|GCS]] là thành phần nặng ký nhất bên trong thang, không phải bằng chứng bên ngoài nó. [[hunt_hess|Hunt & Hess]] và [[wfns|WFNS]] thuộc về xuất huyết dưới nhện do phình mạch, bệnh khác hẳn. [[mrs|mRS]] mới nói về chức năng nền và kết cục sống sót ra sao, câu hỏi ICH Score hoàn toàn không trả lời.",
-  "together": "Chuỗi xuất huyết bắt đầu bằng [[gcs|GCS]] và đường thở, đường huyết, huyết áp, rồi CT xác nhận máu và cho thể tích ABC/2 để ICH Score thành hình. [[nihss|NIHSS]] có thể mô tả khiếm khuyết khu trú nhưng không nằm trong thang và không thay GCS ở người hôn mê; [[mrs|mRS nền]] cùng bệnh nền cho biết điểm xuất phát, còn [[news2|NEWS2]] hay [[sofa|SOFA]] theo dõi phần toàn thân mà ICH Score bỏ qua. Vì GCS nằm sẵn bên trong, ICH Score xấu không xác nhận độc lập một GCS thấp; nó chỉ cộng thêm thể tích, máu não thất, vị trí và tuổi. Bất đồng đáng chú ý nhất là GCS còn tốt mà điểm xấu, thường do khối máu lớn hoặc máu não thất: câu hỏi tiếp theo là nguy cơ lan máu, não úng thủy và tụt tri giác trong những giờ tới, nên đây là lý do theo dõi sát hơn chứ không phải lý do bi quan sẵn. Ngược lại GCS thấp với máu nhỏ buộc tìm co giật, an thần, hạ đường huyết hay nguyên nhân chuyển hóa. Ngoài app còn thiếu thuốc chống đông và thời gian liều cuối, huyết áp theo thời gian, CT mạch tìm nguồn chảy, đồng tử, diễn biến sau hồi sức, và nguyện vọng của người bệnh, gia đình.",
+ "meld3": {
+  "essence": "MELD 3.0 ước lượng nguy cơ tử vong ngắn hạn khi chờ ghép gan từ bilirubin, INR, creatinine, natri, albumin và giới tính. Nó là công cụ phân bổ trước khi là công cụ tiên lượng cho từng người.",
+  "origin": "MELD gốc sinh ra quanh TIPS rồi thành điểm phân bổ gan của Mỹ; bản 3.0 của Kim và cộng sự năm 2021 thêm albumin, giới tính và số hạng tương tác, hạ trần creatinine xuống 3,0 mg/dL để giảm bất lợi cho nữ và người ít cơ. OPTN dùng nó từ 13/7/2023.",
+  "role": "Nó gánh được việc so mức nặng giữa các người bệnh và theo dõi quỹ đạo của một người. Nó không tự chỉ định ghép gan ở Việt Nam, không dùng cho suy gan cấp, và không thấy cổ trướng kháng trị, bệnh não gan hay xuất huyết.",
+  "reading": "Nhìn các giới hạn công thức mà app hiện ra. Creatinine trên trần 3,0 mg/dL thì thận xấu thêm cũng không nâng điểm, natri dưới 125 bị kẹp, albumin sau truyền hạ điểm tạm thời. Điểm đứng yên trong lúc thận xấu đi là trần công thức, không phải ổn định.",
+  "compare": "So với [[childpugh|Child–Pugh]], MELD khách quan và thấy hội chứng gan thận, nhưng mất phần lâm sàng. Dùng cả hai rồi giải thích chỗ chúng lệch nhau có ích hơn chọn một.",
+  "together": "Creatinine dùng chung với [[egfr|eGFR]] và [[kdigo_aki|KDIGO AKI]]; khi creatinine đang động, AKI nói mức tổn thương cấp còn MELD nói mức nặng toàn thân. Nhiễm khuẩn là yếu tố thúc đẩy hay gặp nhất, nên [[news2|NEWS2]] thuộc cùng lần đánh giá.",
   "pitfalls": [
-   "Dùng điểm để gợi ý ngừng chăm sóc, đúng vòng lặp tự ứng nghiệm mà thang bị cảnh báo.",
-   "ABC/2 cho khối máu không đều, nhiều thùy hoặc tách rời; công thức giả định hình elip và thường ước lượng quá cao.",
-   "Đếm mọi lát như nhau cho C, thay vì quy tắc Kothari.",
-   "Nhập GCS giả của người nội khí quản hoặc đang an thần, thay vì GCS thật kèm thời điểm.",
-   "Áp thang cho xuất huyết chấn thương, u, dị dạng mạch hay chuyển dạng xuất huyết của nhồi máu."
+   "Mượn ngưỡng phân bổ của Mỹ làm chỉ định ghép trong nước.",
+   "Tính điểm trong lúc chống đông hay ngay sau huyết tương tươi rồi so với điểm nền.",
+   "Tưởng điểm khiêm tốn loại trừ mất bù lâm sàng.",
+   "Quên trần creatinine khi thận tiếp tục xấu đi."
   ],
-  "example": "Người 72 tuổi, GCS 10, khối máu 5 × 4 × 3 cm nên ABC/2 đúng 30 mL, có máu não thất, trên lều: app cho ICH Score 3/6. Đoàn hệ 2001 ghi 72% tử vong 30 ngày ở điểm này, nhưng thể tích nằm đúng ngưỡng và ABC/2 có sai số, nên con số không được biến thành lời tiên tri cá nhân.",
+  "example": "Nam, bilirubin 34 µmol/L, INR 1,4, creatinine 110 µmol/L, natri 133, albumin 32 g/L cho MELD 3.0 là 18. Cùng người bệnh đó nếu có cổ trướng kháng trị, phần kháng trị ấy không nằm trong 18 điểm.",
   "refs": [
-   "Hemphill JC 3rd và cộng sự. The ICH score: a simple, reliable grading scale for intracerebral hemorrhage. Stroke. 2001;32:891–897.",
-   "Kothari RU và cộng sự. The ABCs of measuring intracerebral hemorrhage volumes. Stroke. 1996;27:1304–1305.",
-   "Greenberg SM và cộng sự. Guideline for Spontaneous Intracerebral Hemorrhage. Stroke. 2022;53:e282–e361."
-  ]
- },
- "hunt_hess": {
-  "essence": "Hunt & Hess xếp tình trạng lâm sàng của xuất huyết dưới nhện do vỡ phình mạch vào năm độ, từ đau đầu nhẹ tới hôn mê sâu. Nó là ấn tượng lâm sàng có cấu trúc, không phải lượng máu trên CT, nguy cơ co thắt mạch hay xác suất sống của một người.",
-  "origin": "Hunt và Hess công bố năm 1968, khi câu hỏi chính là nguy cơ phẫu thuật theo thời điểm can thiệp phình mạch, dựa trên loạt bệnh phẫu thuật của thời kỳ chưa có can thiệp nội mạch hiện đại. App không in phần trăm tử vong vì số lưu hành chênh nhau dữ dội theo thời đại và cách chọn bệnh.",
-  "role": "Độ lâm sàng lúc nhập viện là yếu tố dự báo sớm mạnh và là ngôn ngữ chung với ngoại thần kinh, can thiệp mạch và hồi sức. Nó không quyết định một mình việc xử lý phình mạch, thời điểm hay mức chăm sóc. Hình ảnh, não úng thủy, bệnh nền và nguyện vọng là mảnh riêng. Bối cảnh điều trị hiện hành là AHA xuất huyết dưới nhện 2023 cùng ESO 2026.",
-  "reading": "Độ I–II thường thuận lợi hơn, III trung gian, IV–V nặng, nhưng ranh giới II/III và III/IV mơ hồ nên chênh một độ giữa hai người chấm không lạ. Quan trọng hơn là độ sau hồi sức: người độ IV vì não úng thủy có thể khác hẳn sau dẫn lưu. Cảnh báo tự ứng nghiệm áp dụng rõ ở đây, khi độ V dẫn tới không điều trị rồi tử vong lại “chứng minh” độ V vô vọng.",
-  "compare": "[[wfns|WFNS]] thay mô tả chủ quan bằng [[gcs|GCS]] cộng khiếm khuyết khu trú, nên tái lập tốt hơn nhưng mất đau đầu và cứng gáy. Hunt & Hess giữ bức tranh lâm sàng quen thuộc với ngoại khoa. Hai thang tương quan chặt; chấm cả hai không tạo thêm bằng chứng độc lập, chỉ dịch cùng một khám sang hai ngôn ngữ.",
-  "together": "Chuỗi xuất huyết dưới nhện bắt đầu bằng [[gcs|GCS]], đường thở và đường huyết, rồi CT xác nhận máu, CTA tìm phình mạch, và Hunt & Hess cùng [[wfns|WFNS]] mô tả độ lâm sàng để cả ê-kíp nói cùng một thứ. [[mrs|mRS nền]] cho chức năng trước biến cố, [[news2|NEWS2]] theo dõi toàn thân, còn [[ich|ICH Score]] không thuộc chuỗi này vì đó là xuất huyết trong não tự phát, dù phình mạch vỡ đôi khi kèm máu nhu mô. Thời điểm chấm quan trọng ngang con số: độ lúc vừa co giật, đang an thần hoặc chưa dẫn lưu não úng thủy là ảnh chụp của một trạng thái sửa được, nên phải chấm lại sau hồi sức trước khi ai dùng nó để bàn tiên lượng. Bất đồng giữa độ lâm sàng và hình ảnh cũng thường gặp. Độ tốt mà CT nhiều máu cảnh báo co thắt mạch và thiếu máu muộn phía trước; độ xấu mà máu ít buộc tìm não úng thủy, co giật, hạ natri, an thần hay tái chảy máu. Ngoài app còn thiếu lượng máu và máu não thất trên CT, kích thước và vị trí phình mạch, huyết áp, thuốc chống đông, thời gian khởi phát, và nguyện vọng của người bệnh, gia đình về mức can thiệp.",
-  "pitfalls": [
-   "Giữ nguyên độ lúc nhập viện dù đang an thần, sau co giật hay chưa xử lý não úng thủy.",
-   "Đẩy người liệt dây sọ đơn độc lên độ III; theo thang, họ vẫn có thể là độ II.",
-   "Tự cộng độ vì bệnh toàn thân như bản gốc, trong khi thực hành không thống nhất và app cố ý không làm.",
-   "Trích phần trăm tử vong của thời kỳ khác để nói chuyện với gia đình hôm nay.",
-   "Dùng thang cho xuất huyết dưới nhện chấn thương hoặc để chẩn đoán khi chưa có hình ảnh."
-  ],
-  "example": "Người đau đầu dữ dội, ngủ gà, lú lẫn và yếu nhẹ một bên: app ghi Hunt & Hess độ III, mức trung gian. Nếu CT thấy não úng thủy và tri giác sáng lên sau dẫn lưu, độ chấm lại mới là con số nên mang vào cuộc bàn về phình mạch.",
-  "refs": [
-   "Hunt WE, Hess RM. Surgical risk as related to time of intervention in the repair of intracranial aneurysms. Journal of Neurosurgery. 1968;28:14–20.",
-   "Drake CG. Report of World Federation of Neurological Surgeons Committee on a Universal Subarachnoid Hemorrhage Grading Scale. Journal of Neurosurgery. 1988;68:985–986."
-  ]
- },
- "wfns": {
-  "essence": "WFNS phân độ xuất huyết dưới nhện chỉ bằng GCS và khiếm khuyết khu trú lớn. Sự gọn gàng ấy là mục đích: một thang ai cũng chấm lại được, thay cho mô tả chủ quan. Cái giá là thang không biết gì về lượng máu, não úng thủy, tuổi hay phình mạch, và độ IV của nó chứa những người rất khác nhau.",
-  "origin": "Ủy ban của World Federation of Neurological Surgeons, do Drake chủ trì, đề xuất thang năm 1988 để các trung tâm có một phân độ chung, dựa trên GCS đã quen thuộc. Bảng gốc ngắn đến mức để sót một ô thật: GCS 15 kèm khiếm khuyết vận động không có chỗ. App nói thẳng điều đó thay vì im lặng xếp vào độ I.",
-  "role": "WFNS chuẩn hóa độ lâm sàng lúc nhập viện và trong nghiên cứu, hỗ trợ trao đổi về mức nặng và theo dõi. Nó không quyết định xử lý phình mạch, dẫn lưu hay giới hạn chăm sóc. Độ cao sau khi đã sửa não úng thủy, co giật và an thần có ý nghĩa khác hẳn độ cao lúc vừa tới cửa.",
-  "reading": "Khiếm khuyết chỉ đổi độ ở dải GCS 13–14, từ II thành III; độ IV bao phủ GCS 7–12 nên gần như một cái túi lớn. Vì thang phụ thuộc hoàn toàn vào chất lượng GCS, chênh một độ thường chỉ là chênh một điểm lời nói. App không in phần trăm tử vong cố định, và độ V cũng không được dùng như vòng lặp tự ứng nghiệm để từ chối mọi cân nhắc. WFNS sửa đổi chỉ được bàn ở đây: nó sắp xếp lại dải GCS để các độ tách tiên lượng tốt hơn, nhưng app không chấm song song vì hai độ cùng tên WFNS trong một hồ sơ là công thức gây nhầm. Nếu cơ sở của bạn dùng bản sửa đổi, hãy ghi rõ tên bản bên cạnh độ. Bối cảnh điều trị theo AHA SAH 2023 và ESO 2026.",
-  "compare": "So với [[hunt_hess|Hunt & Hess]], WFNS tái lập tốt hơn nhưng bỏ đau đầu, cứng gáy và sắc thái lâm sàng. Nó chứa sẵn [[gcs|GCS]], nên không phải kiểm chứng độc lập của GCS. [[ich|ICH Score]] là bệnh khác, dù cả hai đều nói về máu trong sọ.",
-  "together": "WFNS nằm sau [[gcs|GCS]] trong chuỗi, vì GCS chính là nguyên liệu của nó, và thường được chấm khi CT đã xác nhận xuất huyết dưới nhện còn CTA đang tìm phình mạch. [[hunt_hess|Hunt & Hess]] cho ngôn ngữ lâm sàng quen với ngoại khoa, [[mrs|mRS nền]] cho chức năng trước biến cố, [[news2|NEWS2]] hay [[sofa|SOFA]] theo dõi phần toàn thân trong hồi sức, còn đường huyết và điện giải loại trừ những nguyên nhân làm GCS xấu giả. Biến dùng chung cần nói rõ với ê-kíp: WFNS độ IV không xác nhận thêm một GCS 9, nó chỉ đóng gói lại con số ấy. Bất đồng hữu ích nhất là WFNS tốt mà hình ảnh xấu, khi máu nhiều hoặc có máu não thất báo trước co thắt mạch và thiếu máu muộn; hoặc WFNS xấu mà CT nhẹ, khi câu hỏi tiếp theo là não úng thủy, tái chảy máu, co giật, an thần hay hạ natri. Người GCS 15 kèm yếu cơ rơi ngoài bảng gốc cũng là lời nhắc tốt rằng thang không bao phủ hết thực tế, và hồ sơ nên ghi riêng hai dữ kiện. Ngoài app còn thiếu thời gian khởi phát, lượng máu trên CT, kích thước và vị trí phình mạch, huyết áp, thuốc chống đông, diễn biến sau dẫn lưu, cùng nguyện vọng của người bệnh và gia đình.",
-  "pitfalls": [
-   "Báo độ I cho người GCS 15 kèm khiếm khuyết; bảng gốc không có ô này và app cảnh báo riêng.",
-   "Nhập GCS giả khi nội khí quản hoặc an thần, làm độ xấu hơn trạng thái thật.",
-   "Tính liệt dây sọ là khiếm khuyết khu trú lớn mà không theo quy ước của cơ sở.",
-   "Coi mọi người độ IV như nhau, trong khi GCS 7 và 12 là hai tình huống khác hẳn.",
-   "Giữ độ lúc nhập viện sau khi dẫn lưu não úng thủy đã làm tri giác thay đổi."
-  ],
-  "example": "GCS 14 kèm yếu nửa người: app cho WFNS độ III, vì khiếm khuyết đổi độ đúng ở dải 13–14. Nếu người ấy tỉnh hẳn GCS 15 mà vẫn yếu, app trả “ngoài bảng gốc” thay vì độ I, và hồ sơ nên ghi riêng GCS cùng khiếm khuyết.",
-  "refs": [
-   "Drake CG. Report of World Federation of Neurological Surgeons Committee on a Universal Subarachnoid Hemorrhage Grading Scale. Journal of Neurosurgery. 1988;68:985–986.",
-   "Teasdale GM và cộng sự. A universal subarachnoid hemorrhage scale. Journal of Neurology, Neurosurgery and Psychiatry. 1988;51:1457.",
-   "Hunt WE, Hess RM. Surgical risk as related to time of intervention in the repair of intracranial aneurysms. Journal of Neurosurgery. 1968;28:14–20."
+   "Kim WR và cộng sự. Gastroenterology. 2021;161:1887–1895.",
+   "OPTN, triển khai MELD 3.0 ngày 13/7/2023."
   ]
  }
 };
@@ -1356,12 +990,6 @@ const CHAINS = [
     "label": "SCAI — giai đoạn sốc tim",
     "asks": "Nếu đã sốc thì sốc ở giai đoạn nào và đang đi theo hướng nào?",
     "note": "Chỉ có việc khi [[killip|Killip IV]] hoặc giảm tưới máu đã xuất hiện; giá trị chính là ngôn ngữ chung để theo dõi diễn tiến chứ không phải một con số tại một thời điểm. Ranh giới B, C, D cần lactate, huyết áp, liều vận mạch và đáp ứng điều trị; chỉ chọn mô tả tổng quát thì dễ xếp sai. Hãy chấm lại theo thời gian. SCAI 2026: giai đoạn C không định nghĩa bằng thuốc, ký hiệu (A) chỉ khi hồi phục thần kinh chưa chắc, và app không thêm ngưỡng lactate cứng khi chưa đọc bảng gốc."
-   },
-   {
-    "calc": "sofa",
-    "label": "SOFA — cơ quan ngoài tim",
-    "asks": "Sốc đã kéo theo thận, gan, phổi và ý thức đến đâu?",
-    "note": "Khi sốc kéo dài, tiên lượng và quyết định hỗ trợ cơ học phụ thuộc nhiều vào cơ quan ngoài tim hơn chính động mạch vành. [[sofa|SOFA]] cho bức tranh đó và theo dõi được theo ngày, nhưng nó xây cho hồi sức nói chung, và thành phần tim mạch dùng bảng vận mạch 1996 nên không quy đổi được mọi thuốc hiện nay."
    }
   ],
   "shared": "Ba thang dự báo trong chuỗi này chồng lên nhau nhiều hơn vẻ ngoài của chúng. Tuổi có mặt ở [[heart|HEART]], [[timi|TIMI]] và [[grace|GRACE]]; troponin tăng có mặt ở cả ba; lệch ST nằm trong GRACE, TIMI và mục điện tâm đồ của HEART; còn [[killip|Killip]] thì là biến đầu vào trực tiếp của GRACE với trọng số lớn. Vì vậy ba thang cùng cao không phải ba lần xác nhận, mà thường chỉ là một người cao tuổi, troponin tăng và có ran ẩm được đếm lại ba lần. Thứ thật sự mới ở mỗi bước nằm ở phần không chồng: bệnh sử của HEART, creatinine và huyết áp tâm thu của GRACE, hẹp vành đã biết của TIMI, và lactate cùng đáp ứng vận mạch ở [[scai|SCAI]].",
@@ -1565,188 +1193,10 @@ const CHAINS = [
   ]
  },
  {
-  "id": "dot-quy-thieu-mau",
-  "title": "Đột quỵ thiếu máu não cấp: từ hiện trường đến quyết định tái tưới máu",
-  "question": "Người này nên được đưa đi đâu, khiếm khuyết thần kinh nặng đến đâu, mô não còn cứu được bao nhiêu, và ê-kíp đột quỵ cần đủ những gì để quyết định tiêu sợi huyết hay lấy huyết khối?",
-  "intro": "Không chuỗi nào trong app phụ thuộc vào thứ tự chặt như chuỗi này, vì mỗi thang trả lời một câu hỏi chỉ còn ý nghĩa trong một khoảng thời gian và một địa điểm nhất định. Thang trước viện chọn nơi chuyển đến chứ không chẩn đoán, NIHSS mô tả khiếm khuyết chứ không phân biệt nhồi máu với xuất huyết, còn ASPECTS mô tả mô đã tổn thương chứ không nói mạch nào đang tắc. Quyết định tái tưới máu cần cả thời gian, hình ảnh mạch máu, chống chỉ định và chức năng nền ghép lại, nên app cố ý không có luật điểm số nào tự ra chỉ định. Chuỗi dưới đây chỉ sắp xếp phần đóng góp của từng thang vào quyết định của ê-kíp đột quỵ.",
-  "steps": [
-   {
-    "calc": "race",
-    "label": "RACE hoặc LAMS — chọn nơi chuyển đến",
-    "asks": "Có đủ gợi ý tắc mạch lớn để chuyển thẳng trung tâm can thiệp không?",
-    "note": "RACE từ 5 gợi ý tắc mạch lớn tuần hoàn trước, nhưng giá trị dự báo dương gốc chỉ 0,42 nên khoảng sáu trong mười người đạt ngưỡng không có tắc mạch lớn. [[lams|LAMS]] từ 4 nhanh hơn vì thuần vận động, và vì thế bỏ sót nhiều hơn. Chọn một thang theo quy trình địa phương rồi đi; chấm cả hai chỉ thêm phút."
-   },
-   {
-    "calc": "glucose",
-    "label": "Đường huyết và thời gian còn bình thường cuối cùng",
-    "asks": "Đây có phải giả đột quỵ do hạ đường huyết không, và đồng hồ bắt đầu từ lúc nào?",
-    "note": "Đường huyết mao mạch là xét nghiệm duy nhất được đi trước hình ảnh, vì hạ đường huyết bắt chước đột quỵ và sửa được ngay. Thời điểm còn bình thường cuối cùng quan trọng hơn lúc phát hiện triệu chứng, nhất là đột quỵ khi thức dậy. Nó quyết định cửa sổ nào còn mở, nên hỏi người nhà song song với vận chuyển."
-   },
-   {
-    "calc": "nihss",
-    "label": "NIHSS — độ nặng khiếm khuyết",
-    "asks": "Khiếm khuyết thần kinh nặng đến đâu, và nó có gây tàn phế không?",
-    "note": "Chấm đúng thứ tự, không quay lại sửa, ghi UN thay vì cho 0. Với tiêu sợi huyết, AHA/ASA 2026 xét khiếm khuyết có gây tàn phế hay không bất kể điểm, nên mất ngôn ngữ ở điểm thấp vẫn có thể đủ nặng. Thang nặng về tuần hoàn trước, vì vậy đột quỵ tuần hoàn sau điểm thấp không có nghĩa là nhẹ."
-   },
-   {
-    "calc": "mrs",
-    "label": "mRS trước đột quỵ — chức năng nền",
-    "asks": "Trước biến cố này người bệnh độc lập đến đâu?",
-    "note": "Hỏi nền riêng với hiện tại, vì lẫn hai trường này là lỗi nguy hiểm nhất của thang. Các mốc 2026 app đã đối chiếu đều kèm mRS nền 0–1, nên thiếu con số này thì [[nihss|NIHSS]] và hình ảnh cũng chưa ghép thành tiêu chí được. Ranh giới thực tế nhất là cần trợ giúp thì ít nhất 3; đừng suy mRS từ NIHSS."
-   },
-   {
-    "calc": null,
-    "label": "CT không thuốc và chụp mạch",
-    "asks": "Có xuất huyết không, và có tắc mạch lớn ở đâu?",
-    "note": "Đây là bước chia đường thật sự và app không có nó. CT không thuốc loại trừ xuất huyết, chụp mạch xác nhận vị trí tắc mà [[race|RACE]] chỉ gợi ý. CT sớm bình thường không loại trừ nhồi máu, và hình ảnh tưới máu có vai trò riêng ở cửa sổ mở rộng. Mọi thang trước đó đều nói về chẩn đoán chưa xác nhận."
-   },
-   {
-    "calc": "aspects",
-    "label": "ASPECTS hoặc pc-ASPECTS — mô đã tổn thương",
-    "asks": "Lõi nhồi máu sớm lan rộng đến đâu trong lãnh thổ liên quan?",
-    "note": "ASPECTS chỉ cho lãnh thổ não giữa; tuần hoàn sau dùng [[pc_aspects|pc-ASPECTS]], nơi tổn thương thân não nhỏ vẫn có thể chí mạng dù điểm còn cao. Mốc cũ ASPECTS từ 6 đã bị thay: app ghi ICA/M1 trong 6 giờ, ASPECTS 3–10 là COR 1 khi NIHSS từ 6 và mRS nền 0–1, còn lõi lớn 3–5 ở 6–24 giờ cũng COR 1 trong điều kiện chọn lọc."
-   },
-   {
-    "calc": "gcs",
-    "label": "GCS — ý thức và đường thở",
-    "asks": "Ý thức có đang đe dọa đường thở hay gợi ý thân nền, phù não, co giật không?",
-    "note": "[[gcs|GCS]] không nằm trong tiêu chí tái tưới máu tuần hoàn trước, nhưng nó quyết định đường thở và an thần khi can thiệp. Ý thức giảm không tương xứng nên gợi nghĩ tắc thân nền, xuất huyết, co giật hay nguyên nhân chuyển hóa. Đặt nội khí quản thì ghi lời nói là không đánh giá được chứ không mặc định 1."
-   },
-   {
-    "calc": null,
-    "label": "Chống chỉ định và quyết định của ê-kíp",
-    "asks": "Ghép thời gian, hình ảnh, điểm số và chống chỉ định lại thì điều trị nào còn mở?",
-    "note": "App ghi tiêu sợi huyết trong 4,5 giờ cho người đủ điều kiện có khiếm khuyết gây tàn phế, cửa sổ 4,5–9 giờ cần hình ảnh tưới máu (COR 2a), và thân nền cần đủ NIHSS từ 10, mRS nền 0–1, pc-ASPECTS từ 6 trong 24 giờ (COR 1). Huyết áp, thuốc chống đông và quy trình cơ sở mới khép được quyết định của ê-kíp đột quỵ. Các mốc hay bị bỏ sót của 2026: ICA/M1 6–24 giờ với ASPECTS ≥6 là COR 1 không bắt buộc tưới máu, mRS nền 2 là COR 2a và 3–4 là COR 2b trong 6 giờ, thân nền NIHSS 6–9 là COR 2b, M2 chi phối COR 2a còn mạch xa COR 3, và khiếm khuyết nhẹ không gây tàn phế thì tiêu sợi huyết là COR 3. Hướng dẫn Bộ Y tế là 5331/QĐ-BYT 2020."
-   }
-  ],
-  "shared": "[[race|RACE]] và [[lams|LAMS]] không phải thang độc lập với [[nihss|NIHSS]] mà là bản rút gọn của chính nó: xệ mặt, trôi tay, yếu chân, lệch đầu mắt và mất ngôn ngữ đều là mục NIHSS được lấy ra và đổi trọng số. Vì vậy RACE cao rồi NIHSS cao chỉ là cùng một khám thần kinh được đếm hai lần, và điều mới thật sự chỉ đến khi có hình ảnh. Ý thức cũng chạy qua nhiều thang, từ mục 1a–1c của NIHSS đến [[gcs|GCS]] và phần nào cả [[mrs|mRS]]. [[aspects|ASPECTS]] là mảnh độc lập nhất trong chuỗi vì nó đo mô não thay vì đo khiếm khuyết, và chính vì thế bất đồng giữa nó với NIHSS mới mang thông tin thật.",
-  "conflicts": [
-   {
-    "case": "NIHSS 4 nhưng ASPECTS 5, chụp mạch thấy tắc M1.",
-    "think": "Khiếm khuyết nhẹ hơn mô tổn thương thường gặp ở bán cầu không ưu thế, khi tuần hoàn bàng hệ còn giữ chức năng, hoặc khi NIHSS chấm thiếu mục bỏ quên và thị trường. Cũng có thể ASPECTS bị chấm thấp vì thay đổi chất trắng cũ hay nhiễu. Câu hỏi tiếp theo là khiếm khuyết có gây tàn phế cho chính người này không và hình ảnh có được đọc lại bởi người thứ hai không, chứ không phải lấy thang nào thắng."
-   },
-   {
-    "case": "RACE 7 tại hiện trường nhưng CT cho thấy xuất huyết trong não, không tắc mạch.",
-    "think": "Thang trước viện đo độ nặng khiếm khuyết, và xuất huyết lớn cho khiếm khuyết nặng y hệt tắc mạch lớn. Đây không phải thang sai mà là giới hạn đã biết của nó, thể hiện ở giá trị dự báo dương thấp. Câu hỏi tiếp theo chuyển hẳn sang chuỗi xuất huyết não: thể tích, ý thức, thuốc chống đông và huyết áp. Việc chuyển thẳng trung tâm lớn thường vẫn đúng, chỉ là vì lý do khác."
-   },
-   {
-    "case": "NIHSS 3 nhưng người bệnh mất ngôn ngữ toàn bộ, nghề giáo viên.",
-    "think": "Điểm thấp vì vận động và cảm giác gần như nguyên vẹn, trong khi khiếm khuyết duy nhất lại lấy đi nghề nghiệp và giao tiếp. AHA/ASA 2026 xét khiếm khuyết gây tàn phế chứ không xét ngưỡng điểm chính vì những ca như thế này. Câu hỏi tiếp theo là mạch nào tắc, thời gian còn bao nhiêu và chống chỉ định ra sao; điểm 3 không được phép tự khép lại bàn luận."
-   },
-   {
-    "case": "pc-ASPECTS 9 nhưng người bệnh hôn mê, liệt tứ chi, nghi tắc thân nền.",
-    "think": "Hố sau nhiều nhiễu xương trên CT và tổn thương thân não sớm thường chưa hiện rõ, nên điểm cao ở đây nói về giới hạn của CT nhiều hơn về mức độ nhẹ. Hành não cũng không nằm trong thang. Câu hỏi tiếp theo là chụp mạch có xác nhận tắc thân nền không và ba điều kiện của mốc 2026 có đủ không, vì điểm hình ảnh một mình không đủ theo cả hai hướng."
-   }
-  ],
-  "missing": [
-   "Thời điểm còn bình thường cuối cùng và cách triệu chứng được phát hiện, thứ mở hay đóng mọi cửa sổ.",
-   "CT không thuốc, chụp mạch, và khi cần thì hình ảnh tưới máu hoặc MRI theo quy trình cơ sở.",
-   "Danh sách chống chỉ định tiêu sợi huyết: huyết áp, thuốc chống đông và liều cuối, tiểu cầu, đông máu, phẫu thuật hay chấn thương gần đây.",
-   "Huyết áp hiện tại và đích huyết áp quanh tái tưới máu, vốn khác nhau trước và sau điều trị.",
-   "Nguyên nhân đột quỵ để phòng ngừa thứ phát: nhịp tim, mạch cảnh, siêu âm tim, lipid và đường huyết.",
-   "Khả năng can thiệp và thời gian vận chuyển thật của địa phương, vì tiêu chí trên giấy không rút ngắn được đường đi."
-  ],
-  "refs": [
-   "Prabhakaran S và cộng sự. 2026 Guideline for the Early Management of Patients With Acute Ischemic Stroke. Stroke. 2026.",
-   "Brott T và cộng sự. Measurements of acute cerebral infarction: a clinical examination scale. Stroke. 1989.",
-   "Pérez de la Ossa N và cộng sự. Design and validation of a prehospital stroke scale to predict large arterial occlusion: the RACE scale. Stroke. 2014.",
-   "Barber PA và cộng sự. Validity and reliability of a quantitative computed tomography score in predicting outcome. Lancet. 2000."
-  ]
- },
- {
-  "id": "xuat-huyet-nao",
-  "title": "Xuất huyết nhu mô não và dưới nhện: phân độ mà không tự ứng nghiệm tiên lượng",
-  "question": "Chảy máu ở đâu và do đâu, ý thức và khối máu nặng đến đâu, cái gì còn sửa được trong giờ đầu, và nói tiên lượng với gia đình ra sao cho trung thực?",
-  "intro": "Hai bệnh trong chuỗi này dùng chung ngôn ngữ ý thức nhưng khác nhau gần như mọi thứ còn lại. Xuất huyết nhu mô xoay quanh thể tích khối máu, lan rộng sớm và huyết áp; xuất huyết dưới nhện do phình mạch xoay quanh việc bịt phình mạch trước khi nó chảy lại, rồi nhiều ngày sau mới đến thiếu máu não muộn. ICH Score, Hunt & Hess và WFNS đều là thang phân độ và tiên lượng nhóm, không thang nào là chỉ định điều trị. Nguy hiểm riêng của chúng là tiên đoán tự ứng nghiệm: điểm xấu dẫn đến rút lui điều trị sớm, rồi kết cục xấu lại được ghi nhận như bằng chứng điểm số đã đúng.",
-  "steps": [
-   {
-    "calc": "gcs",
-    "label": "GCS và đường thở — trước mọi phân độ",
-    "asks": "Ý thức ở mức nào, và đường thở có an toàn không?",
-    "note": "[[gcs|GCS]] là biến đầu vào của cả [[ich|ICH Score]] lẫn [[wfns|WFNS]], nên chất lượng của nó quyết định mọi thứ phía sau. Chấm sau khi đã sửa hạ oxy, hạ đường huyết và co giật, kẻo ghi một tình trạng tạm thời thành độ nặng cố định. Nội khí quản làm lời nói không đánh giá được, và app không bịa tổng."
-   },
-   {
-    "calc": null,
-    "label": "CT không thuốc và chụp mạch khi có chỉ định",
-    "asks": "Máu ở nhu mô hay khoang dưới nhện, và có phình mạch hay dị dạng mạch không?",
-    "note": "Bước này chia hai nhánh và không thang nào thay được. Vị trí khối máu gợi nguyên nhân — sâu thường do tăng huyết áp, thùy ở người cao tuổi gợi bệnh mạch dạng bột — còn phân bố máu dưới nhện gợi phình mạch hay không. Não úng thủy và lệch đường giữa thường đổi xử trí nhanh hơn bất kỳ điểm số nào."
-   },
-   {
-    "calc": "ich",
-    "label": "ICH Score và thể tích ABC/2 — nhánh nhu mô",
-    "asks": "Khối máu lớn đến đâu, và độ nặng ban đầu xếp vào đâu để ê-kíp nói cùng một ngôn ngữ?",
-    "note": "Thể tích từ 30 mL, máu não thất, dưới lều và tuổi từ 80 mỗi thứ 1 điểm, cộng GCS 0–2. ABC/2 ước lượng quá cao với khối máu không đều, nên thể tích sát ngưỡng 30 không phải ranh giới thật. Số tiên lượng gốc từ 2001, bị ảnh hưởng bởi rút lui điều trị sớm; điểm để chuẩn hóa trao đổi, không để gợi ý ngừng chăm sóc."
-   },
-   {
-    "calc": null,
-    "label": "Việc sửa được trong giờ đầu",
-    "asks": "Huyết áp, thuốc chống đông và lan rộng khối máu còn can thiệp được gì?",
-    "note": "Đây là bước có bằng chứng hành động rõ nhất, và nó không nằm trong thang nào. AHA/ASA 2022 coi hạ huyết áp tâm thu về quanh 140, giữ 130–150 mmHg là hợp lý ở xuất huyết nhẹ–vừa đến sớm với huyết áp 150–220, tránh xuống dưới 130. Đảo ngược chống đông và hội chẩn ngoại thần kinh đi cùng lúc, không chờ chấm điểm."
-   },
-   {
-    "calc": "wfns",
-    "label": "WFNS — nhánh dưới nhện",
-    "asks": "Độ lâm sàng lúc nhập viện là bao nhiêu theo GCS và khiếm khuyết khu trú?",
-    "note": "[[wfns|WFNS]] tái lập được hơn Hunt & Hess vì dựa trên GCS, nhưng cũng vì thế nó phụ thuộc hoàn toàn vào thời điểm chấm. GCS 15 kèm yếu cơ không có ô trong bảng gốc, và app nói thẳng thay vì ép vào một độ. Chấm lại sau hồi sức hoặc dẫn lưu, vì não úng thủy làm độ xấu đi tạm thời."
-   },
-   {
-    "calc": "hunt_hess",
-    "label": "Hunt & Hess — ngôn ngữ kinh điển, không phải phiếu bầu thứ hai",
-    "asks": "Ê-kíp ngoại thần kinh đang dùng độ nào để trao đổi?",
-    "note": "Giá trị chính của [[hunt_hess|Hunt & Hess]] là ngôn ngữ chung với tài liệu cũ, chứ không phải thông tin mới ngoài [[wfns|WFNS]]. Ranh giới các độ mơ hồ, đồng thuận chỉ vừa phải, nên app không in phần trăm tử vong vì số lưu hành chênh nhau dữ dội. Liệt dây sọ đơn độc vẫn là độ II, chi tiết hay bị chấm quá tay."
-   },
-   {
-    "calc": null,
-    "label": "Bịt phình mạch và những ngày sau",
-    "asks": "Phình mạch đã được xử lý chưa, và nguy cơ thiếu máu não muộn ra sao?",
-    "note": "AHA/ASA 2023 khuyến cáo xử lý phình mạch vỡ sớm nhất có thể, tốt nhất trong 24 giờ, vì chảy lại thường chí mạng; kẹp hay nút mạch phụ thuộc giải phẫu. Lượng máu trên CT, thường mô tả bằng Fisher sửa đổi mà app chưa có, dự báo co thắt mạch tốt hơn độ lâm sàng. Nimodipine và theo dõi thiếu máu muộn kéo dài nhiều ngày sau đó."
-   },
-   {
-    "calc": "mrs",
-    "label": "mRS nền và mục tiêu chăm sóc",
-    "asks": "Người này sống ra sao trước biến cố, và kết cục nào là chấp nhận được với họ?",
-    "note": "[[mrs|mRS]] nền cùng mong muốn đã biết của người bệnh là bối cảnh duy nhất làm điểm tiên lượng có ý nghĩa. Khuyến cáo nhấn mạnh không rút lui điều trị tích cực quá sớm chỉ dựa trên điểm số, vì đó chính là cơ chế tự ứng nghiệm. Nói bằng khoảng không chắc chắn và mốc đánh giá lại trung thực hơn đọc phần trăm của đoàn hệ 2001."
-   }
-  ],
-  "shared": "Ý thức là trục chung của cả chuỗi: [[gcs|GCS]] cho tới 2 trong 6 điểm của [[ich|ICH Score]], quyết định gần như toàn bộ [[wfns|WFNS]], và nằm ẩn trong mô tả từng độ của [[hunt_hess|Hunt & Hess]]. Vì vậy một GCS chấm lúc đang co giật, an thần hay não úng thủy chưa dẫn lưu sẽ làm hỏng cả ba thang cùng lúc, và ba thang cùng xấu khi đó chỉ là một lần chấm xấu được lặp lại. Máu não thất cũng xuất hiện ở cả hai nhánh với ý nghĩa khác nhau — điểm tiên lượng ở nhu mô, dấu hiệu nguy cơ co thắt và não úng thủy ở dưới nhện. Phần độc lập thật sự nằm ở thể tích khối máu, vị trí và giải phẫu phình mạch, tức là ở hình ảnh chứ không ở thang lâm sàng.",
-  "conflicts": [
-   {
-    "case": "ICH Score 4 nhưng người bệnh 58 tuổi, GCS cải thiện sau khi kiểm soát huyết áp và hết an thần.",
-    "think": "Điểm được xây từ ảnh chụp một thời điểm, còn diễn tiến sau hồi sức là thông tin đến sau và thường có giá trị hơn. Phần lớn số tiên lượng gốc đến từ đoàn hệ có rút lui điều trị sớm, nên dùng nó để rút lui tiếp là vòng tròn tự ứng nghiệm. Câu hỏi tiếp theo là khối máu có lan rộng trên CT lặp lại không, ý thức đi hướng nào trong 24–48 giờ đầu, và người bệnh từng bày tỏ mong muốn gì."
-   },
-   {
-    "case": "WFNS I, tỉnh táo hoàn toàn, nhưng CT đầy máu khoang dưới nhện kèm máu não thất.",
-    "think": "Độ lâm sàng nói về não hôm nay, còn lượng máu nói về nguy cơ co thắt mạch và thiếu máu não muộn trong tuần tới. Hai thứ không mâu thuẫn, chúng thuộc hai mốc thời gian khác nhau. Câu hỏi tiếp theo là phình mạch đã bịt chưa và kế hoạch theo dõi thần kinh, siêu âm Doppler xuyên sọ hay hình ảnh lặp lại ra sao, vì người tỉnh táo nhất vẫn có thể xấu đi vào ngày thứ bảy."
-   },
-   {
-    "case": "Hunt & Hess IV lúc nhập viện, nhưng sau dẫn lưu não thất người bệnh tỉnh lại, làm theo lệnh.",
-    "think": "Não úng thủy cấp làm ý thức sụp nhanh và cũng hồi phục nhanh khi được dẫn lưu, nên độ ban đầu mô tả một biến chứng sửa được chứ không mô tả tổn thương não cố định. Câu hỏi tiếp theo là độ sau hồi sức là bao nhiêu, vì đó mới là con số nên dùng khi bàn về xử lý phình mạch. Ghi rõ cả hai thời điểm trong hồ sơ thay vì lặng lẽ sửa số cũ."
-   },
-   {
-    "case": "Khối máu tiểu não 18 mL, ICH Score không cao, nhưng người bệnh nôn nhiều và bắt đầu lơ mơ.",
-    "think": "Thang cộng 1 điểm cho dưới lều rồi thôi, trong khi hố sau chật hẹp nên một khối máu vừa cũng chèn thân não và gây não úng thủy tắc nghẽn. Thể tích tuyệt đối có ý nghĩa rất khác nhau theo khoang chứa nó. Câu hỏi tiếp theo là hình ảnh có chèn ép thân não hay giãn não thất không và ngoại thần kinh đã xem chưa; đây là tình huống vị trí thắng điểm số một cách chính đáng."
-   }
-  ],
-  "missing": [
-   "Thuốc chống đông và kháng kết tập tiểu cầu đang dùng, liều cuối, chức năng thận và xét nghiệm đông máu để đảo ngược kịp.",
-   "Fisher sửa đổi cho lượng máu dưới nhện, thứ dự báo co thắt mạch mà app chưa có thang nào đảm nhiệm.",
-   "Giải phẫu phình mạch trên chụp mạch, yếu tố quyết định kẹp hay nút mạch hơn là độ lâm sàng.",
-   "CT lặp lại để bắt lan rộng khối máu, não úng thủy và nhồi máu muộn.",
-   "Áp lực nội sọ, natri, đường huyết và nhiệt độ trong những ngày sau, phần chăm sóc quyết định tổn thương thứ phát.",
-   "Mong muốn đã biết của người bệnh và gia đình, cùng mốc thời gian đánh giá lại thay cho một quyết định vội trong đêm đầu."
-  ],
-  "refs": [
-   "Greenberg SM và cộng sự. 2022 Guideline for the management of patients with spontaneous intracerebral hemorrhage. Stroke. 2022.",
-   "Hoh BL và cộng sự. 2023 Guideline for the management of patients with aneurysmal subarachnoid hemorrhage. Stroke. 2023.",
-   "Hemphill JC 3rd và cộng sự. The ICH score: a simple, reliable grading scale for intracerebral hemorrhage. Stroke. 2001.",
-   "Drake CG. Report of World Federation of Neurological Surgeons Committee on a universal subarachnoid hemorrhage grading scale. J Neurosurg. 1988."
-  ]
- },
- {
   "id": "nhiem-khuan",
-  "title": "Nhiễm khuẩn nặng: nhận diện sớm, đếm suy cơ quan, rồi mới bàn mức theo dõi",
+  "title": "Nhiễm khuẩn nặng: nhận diện sớm, rồi mới bàn mức theo dõi",
   "question": "Người bệnh nghi nhiễm khuẩn này đang xấu đi nhanh tới đâu, đã có rối loạn chức năng cơ quan chưa, và cần mức theo dõi, hồi sức nào ngay bây giờ?",
-  "intro": "Ba câu hỏi đó không cùng một thang điểm. NEWS2 giỏi bắt tín hiệu sinh tồn xấu đi nhưng không nói nguyên nhân là nhiễm khuẩn; qSOFA chỉ là lời nhắc tiên lượng nhanh, độ nhạy thấp; còn SOFA mô tả suy cơ quan khi đã có xét nghiệm, nên thường đến sau quyết định xử trí đầu tiên. Chuỗi này giữ đúng thứ tự thời gian ấy, và đặt lactate, cấy máu cùng việc tìm ổ nhiễm khuẩn vào giữa, vì đó mới là những mảnh làm thay đổi xử trí. Không điểm số nào trong chuỗi tự nó quyết định nhập hồi sức tích cực hay ngừng chăm sóc.",
+  "intro": "NEWS2 giỏi bắt tín hiệu sinh tồn xấu đi nhưng không nói nguyên nhân là nhiễm khuẩn; qSOFA chỉ là lời nhắc tiên lượng nhanh với độ nhạy thấp. App không có SOFA, nên phần đếm suy cơ quan bằng xét nghiệm nằm ngoài chuỗi này và không được giả vờ là đã xong. Lactate, cấy máu cùng việc tìm ổ nhiễm khuẩn mới là những mảnh làm thay đổi xử trí. Không điểm số nào ở đây tự nó quyết định nhập hồi sức tích cực hay ngừng chăm sóc.",
   "steps": [
    {
     "calc": null,
@@ -1773,18 +1223,6 @@ const CHAINS = [
     "note": "Lactate, cấy máu trước kháng sinh khi không làm chậm điều trị, công thức máu, creatinine, bilirubin, đông máu và khí máu khi cần. Đây là bước ngoài app nhưng quyết định nhiều nhất: lactate nói về tưới máu mà huyết áp chưa lộ, còn cấy định hướng điều trị về sau. SSC 2026 không khuyên đuổi lactate về bình thường bằng dịch; đổ đầy mao mạch là một dấu hiệu tưới máu tại giường đi cùng lactate, tri giác và nước tiểu."
    },
    {
-    "calc": "sofa",
-    "label": "SOFA gốc 1996 — đếm suy cơ quan",
-    "asks": "Đã có rối loạn chức năng cơ quan theo Sepsis-3 chưa, và ở hệ nào?",
-    "note": "Tăng từ 2 điểm so với nền ở người nghi nhiễm khuẩn là mốc của Sepsis-3, nên giá trị nền quan trọng không kém con số hiện tại. SOFA-2 đã công bố năm 2025 nhưng chưa thay SOFA gốc trong định nghĩa, vì vậy đừng hoán đổi điểm giữa hai thang. SOFA gốc giữ vai trò định nghĩa Sepsis-3; app không còn tô màu tổng điểm vì bảng gốc không có dải màu."
-   },
-   {
-    "calc": "sofa2",
-    "label": "SOFA-2 — mô tả suy cơ quan hiện nay",
-    "asks": "Suy cơ quan đang đi theo hướng nào qua các ngày hồi sức?",
-    "note": "SOFA-2 nhìn thấy vận mạch ngoài bảng 1996, ECMO, thay thế thận và điều trị sảng, nên nó theo dõi quỹ đạo tốt hơn trong phòng hồi sức nay. Nó không thay [[sofa|SOFA gốc]] trong định nghĩa và không quy ra phần trăm tử vong. Kiểm tra norepinephrin theo base trước khi chọn mức tim mạch."
-   },
-   {
     "calc": "pf",
     "label": "P/F khi phổi là cơ quan nổi bật",
     "asks": "Oxy hóa xấu tới đâu so với lượng oxy đang phải cho?",
@@ -1797,30 +1235,19 @@ const CHAINS = [
     "note": "Chấm lại NEWS2, đo lại lactate và nước tiểu, khám lại tri giác và tưới máu ngoại vi. Quyết định mức theo dõi dựa trên quỹ đạo, đáp ứng điều trị, bệnh nền và nguyện vọng người bệnh; điểm số không quyết định nhập hồi sức hay ngừng chăm sóc một mình. SSC 2026 không khuyên đuổi lactate về bình thường bằng dịch; đổ đầy mao mạch là một dấu hiệu tưới máu tại giường đi cùng lactate, tri giác và nước tiểu."
    }
   ],
-  "shared": "Các thang này dùng chung rất nhiều biến, nên đừng đọc chúng như ba bằng chứng độc lập. SOFA đã chứa P/F ở phần hô hấp, MAP hoặc vận mạch ở phần tim mạch, [[gcs|GCS]] ở phần thần kinh và creatinine cùng nước tiểu ở phần thận; [[pf|P/F]] hay [[map|MAP]] tính riêng chỉ là phóng to một ô của SOFA. qSOFA về bản chất cũng nằm trong SOFA, vì ý thức và huyết áp đã có mặt ở đó, chỉ thêm nhịp thở. NEWS2 chia sẻ nhịp thở, huyết áp tâm thu và ý thức với qSOFA, và chia sẻ nhịp thở cùng tri giác với [[curb65|CURB-65]]. Khi cả ba cùng cao, phần lớn đó là một sinh lý xấu được đếm ba lần, không phải ba lần xác nhận.",
+  "shared": "NEWS2 chia sẻ nhịp thở, huyết áp tâm thu và ý thức với [[qsofa|qSOFA]], và chia sẻ nhịp thở cùng tri giác với [[curb65|CURB-65]]; [[pf|P/F]] phóng to riêng phần oxy hóa mà NEWS2 chỉ chạm qua SpO₂ và oxy hỗ trợ. Khi các thang cùng cao, phần lớn đó là một sinh lý xấu được đếm lại, không phải nhiều lần xác nhận. Thông tin thật sự mới đến từ lactate, ổ nhiễm khuẩn và quỹ đạo sau xử trí ban đầu.",
   "conflicts": [
-   {
-    "case": "qSOFA 1 nhưng NEWS2 cao nhờ sốt, mạch nhanh và cần oxy.",
-    "think": "Bất đồng này dự đoán được: qSOFA không có nhiệt độ, mạch hay SpO₂, nên nó mù trước đúng những dấu hiệu sớm nhất. Câu hỏi tiếp theo không phải thang nào đúng, mà là lactate bao nhiêu, ổ ở đâu, và quỹ đạo sau xử trí ban đầu ra sao."
-   },
-   {
-    "case": "SOFA cao chủ yếu vì creatinine, trong khi sinh tồn khá ổn.",
-    "think": "Hãy hỏi creatinine nền trước khi kết luận suy cơ quan mới. Người bệnh thận mạn có thể mang sẵn điểm SOFA thận; Sepsis-3 tính mức tăng so với nền. [[kdigo_aki|KDIGO AKI]] giúp tách tổn thương thận cấp chồng lên mạn, nếu biết được nền và thời gian."
-   },
    {
     "case": "NEWS2 thấp ở người cao tuổi dùng chẹn beta, không sốt, chỉ lú lẫn nhẹ.",
     "think": "Thuốc và tuổi làm cùn đáp ứng mạch và nhiệt độ, nên thang sinh tồn đánh giá thấp. Thay đổi tri giác mới ở người già tự nó đáng nặng hơn con số; lactate, xét nghiệm cơ quan và khám tìm ổ sẽ trả lời câu hỏi mà NEWS2 không thấy."
-   },
-   {
-    "case": "SOFA thần kinh cao vì đang an thần hoặc vừa dùng thuốc giảm đau.",
-    "think": "GCS khi an thần không phản ánh não, và app cũng cảnh báo điều này. Ghi rõ bối cảnh, cân nhắc GCS trước an thần nếu có, và đừng để một ô điểm nhân tạo kéo cả quyết định về mức chăm sóc đi theo."
    }
   ],
   "missing": [
    "Lactate và lactate lặp lại, cùng dấu hiệu tưới máu ngoại vi tại giường",
+   "SOFA và xét nghiệm cơ quan đầy đủ — app không có thang này",
    "Cấy máu, cấy tại ổ và hình ảnh học để tìm, kiểm soát ổ nhiễm khuẩn",
    "Nước tiểu theo giờ, cân bằng dịch và đáp ứng với xử trí ban đầu",
-   "Bệnh nền, suy giảm miễn dịch, thuốc đang dùng và creatinine nền để đọc SOFA đúng",
+   "Bệnh nền, suy giảm miễn dịch, thuốc đang dùng và creatinine nền để đếm suy cơ quan ngoài app",
    "Nguyện vọng của người bệnh và gia đình về mức chăm sóc, cùng nguồn lực hồi sức thực có"
   ],
   "refs": [
@@ -1834,7 +1261,7 @@ const CHAINS = [
   "id": "than-man",
   "title": "Thận: mạn hay cấp, nguy cơ tới đâu, và con số nào dùng để chỉnh liều",
   "question": "Creatinine này phản ánh bệnh thận mạn, tổn thương cấp, hay cả hai, và từ đó cần theo dõi, chuyển chuyên khoa hay chỉnh liều thuốc thế nào?",
-  "intro": "Một creatinine có thể sinh ra bốn con số khác nhau trong app, và chúng không thay nhau được. eGFR phân giai đoạn khi creatinine ổn định, ma trận KDIGO cần thêm albumin niệu mới nói được nguy cơ, KFRE ước tính nguy cơ suy thận ở nhóm đã khá nặng, còn CrCl tồn tại chủ yếu vì nhãn thuốc dùng nó. Khi creatinine đang động, cả eGFR lẫn CrCl đều mất nền tảng, và câu hỏi phải đổi sang KDIGO AKI. Thứ tự trong chuỗi vì vậy bắt đầu bằng tính ổn định, không bắt đầu bằng công thức.",
+  "intro": "Một creatinine có thể sinh ra nhiều con số khác nhau trong app, và chúng không thay nhau được. eGFR phân giai đoạn khi creatinine ổn định, ma trận KDIGO cần thêm albumin niệu mới nói được nguy cơ, còn CrCl tồn tại chủ yếu vì nhãn thuốc dùng nó. Khi creatinine đang động, cả eGFR lẫn CrCl đều mất nền tảng, và câu hỏi phải đổi sang KDIGO AKI. Thứ tự trong chuỗi vì vậy bắt đầu bằng tính ổn định, không bắt đầu bằng công thức.",
   "steps": [
    {
     "calc": null,
@@ -1867,19 +1294,13 @@ const CHAINS = [
     "note": "CrCl dùng cân nặng thực, nên cao giả ở béo phì hay phù, và không thay eGFR để chẩn đoán bệnh thận mạn. Giá trị của nó nằm ở chỗ nghiên cứu gốc và nhãn thuốc, nhất là chống đông, đã dùng đúng công thức này."
    },
    {
-    "calc": "kfre",
-    "label": "KFRE khi đã G3–G5",
-    "asks": "Nguy cơ cần lọc máu hay ghép trong hai và năm năm có đủ cao để chuẩn bị chưa?",
-    "note": "Mô hình bốn biến của Tangri hỗ trợ chuyển chuyên khoa và chuẩn bị thay thế thận, nhưng không thẩm định tốt cho G1–G2 hay tổn thương cấp. Hiệu chuẩn ngoài Bắc Mỹ không đồng nghĩa đã hiệu chuẩn cho Việt Nam, và tử vong cạnh tranh rất quan trọng ở người rất cao tuổi. Mốc KDIGO 2024: năm năm 3–5% có thể chuyển thận học, hai năm trên 10% đa ngành, hai năm trên 40% chuẩn bị thay thế thận; không mốc nào là lệnh lọc máu."
-   },
-   {
     "calc": "kdigo_aki",
     "label": "Khi creatinine động: KDIGO AKI",
     "asks": "Mức tăng và nước tiểu có đạt tiêu chí tổn thương thận cấp, giai đoạn nào không?",
     "note": "Thời gian là một phần tiêu chí: tăng ít nhất 26,5 µmol/L trong 48 giờ, hoặc từ 1,5 lần nền trong bảy ngày. Nền không chắc chắn là nguồn sai lớn nhất; [[fena|FENa]] chỉ hỗ trợ phân biệt trước thận khi bối cảnh chưa rõ và dễ bị lợi tiểu phá vỡ."
    }
   ],
-  "shared": "Hầu như mọi con số ở đây đều sinh từ cùng một creatinine, nên sự đồng thuận giữa chúng không phải xác nhận độc lập. eGFR nằm sẵn trong ma trận KDIGO và trong KFRE, đồng thời cũng là biến của [[score2dm|SCORE2-Diabetes]] ở chuỗi tim mạch; creatinine đo sai hay đang động sẽ kéo tất cả lệch cùng chiều. CrCl chia sẻ creatinine, tuổi và giới với eGFR, chỉ khác ở cân nặng và dạng công thức, vì vậy hai con số gần nhau là điều bình thường chứ không phải bằng chứng nhân đôi. uACR mới là thông tin thật sự mới trong chuỗi, và đó là lý do nó đổi được ô nguy cơ.",
+  "shared": "Hầu như mọi con số ở đây đều sinh từ cùng một creatinine, nên sự đồng thuận giữa chúng không phải xác nhận độc lập. eGFR nằm sẵn trong ma trận KDIGO, đồng thời cũng là biến của [[score2dm|SCORE2-Diabetes]] ở chuỗi tim mạch; creatinine đo sai hay đang động sẽ kéo tất cả lệch cùng chiều. CrCl chia sẻ creatinine, tuổi và giới với eGFR, chỉ khác ở cân nặng và dạng công thức, vì vậy hai con số gần nhau là điều bình thường chứ không phải bằng chứng nhân đôi. uACR mới là thông tin thật sự mới trong chuỗi, và đó là lý do nó đổi được ô nguy cơ.",
   "conflicts": [
    {
     "case": "eGFR thấp hơn CrCl rõ ở người béo, hoặc ngược lại ở người gầy ít cơ.",
@@ -1888,10 +1309,6 @@ const CHAINS = [
    {
     "case": "eGFR còn khá nhưng uACR ở mức A3.",
     "think": "Đây không phải mâu thuẫn mà là kiểu hình albumin niệu trội, hay gặp ở đái tháo đường và bệnh cầu thận. Ma trận KDIGO sẽ đặt nguy cơ cao hơn cảm giác từ eGFR một mình; câu hỏi tiếp theo là nguyên nhân, huyết áp và kiểm soát albumin niệu, không phải chờ eGFR giảm."
-   },
-   {
-    "case": "KFRE năm năm cao ở người rất cao tuổi, nhiều bệnh nền.",
-    "think": "KFRE ước tính suy thận, không trừ đủ khả năng tử vong trước khi tới lọc máu ở từng cá thể. Con số nên mở cuộc trò chuyện về mục tiêu chăm sóc và chuẩn bị, thay vì tự nó ấn định tạo đường vào mạch máu."
    },
    {
     "case": "Creatinine tăng gấp đôi nhưng eGFR in ra vẫn trông không quá thấp.",
@@ -1910,94 +1327,6 @@ const CHAINS = [
    "KDIGO. Clinical Practice Guideline for Acute Kidney Injury. Kidney Int Suppl. 2012",
    "Inker LA và cộng sự. New Creatinine- and Cystatin C–Based Equations to Estimate GFR. N Engl J Med. 2021",
    "Tangri N và cộng sự. A predictive model for progression of chronic kidney disease to kidney failure. JAMA. 2011"
-  ]
- },
- {
-  "id": "copd-viem-phoi",
-  "title": "COPD và viêm phổi: hai nhịp quyết định trong cùng một người bệnh",
-  "question": "Ở phòng khám, người bệnh COPD này thuộc nhóm điều trị duy trì nào; và khi khó thở cấp, đây là đợt cấp, viêm phổi, hay cả hai, cần điều trị ở đâu?",
-  "intro": "Chuỗi này cố ý chạy hai nhịp rất khác nhau. Nhịp chậm của COPD ổn định hỏi về triệu chứng, đợt cấp trong năm qua và tiên lượng dài hạn, tính bằng tuần và tháng. Nhịp nhanh của khó thở cấp hỏi về oxy hóa, toan máu và nơi điều trị, tính bằng phút và giờ. Lỗi thường gặp là mang thang của nhịp này sang quyết định nhịp kia, chẳng hạn dùng CAAT trong cấp cứu hay dùng CURB-65 cho đợt cấp không viêm phổi. Màn hình suy hô hấp cấp nay là danh sách khí máu và dấu hiệu theo 1493/QĐ-BYT 2015, không phân độ tự động, nên nó cũng không đứng làm mắt xích quyết định.",
-  "steps": [
-   {
-    "calc": null,
-    "label": "Hô hấp ký xác nhận chẩn đoán",
-    "asks": "Có thật là COPD không, và mức giới hạn luồng khí bao nhiêu?",
-    "note": "Cần FEV₁/FVC sau giãn phế quản dưới 0,7 cùng bối cảnh lâm sàng; FEV₁ phần trăm dự đoán một mình không chẩn đoán được. Không có bước này, mọi nhóm GOLD phía sau đều treo trên một giả định chưa kiểm chứng, nhất là khi hen còn trong chẩn đoán phân biệt."
-   },
-   {
-    "calc": "mmrc",
-    "label": "mMRC — khó thở theo hoạt động",
-    "asks": "Khó thở đã cắt mất hoạt động hằng ngày tới đâu?",
-    "note": "Một câu hỏi, năm độ, mốc từ 2 thường xem là nhiều triệu chứng. Nó chỉ đo khó thở, nên bệnh tim, thiếu máu hay thể lực kém đều đẩy điểm lên; [[nyha|NYHA]] hỏi câu gần giống cho suy tim và dễ bị nhầm nguồn gốc triệu chứng."
-   },
-   {
-    "calc": "cat",
-    "label": "CAAT — gánh nặng tổng thể",
-    "asks": "Ngoài khó thở, ho đờm, giấc ngủ và năng lượng đang nặng thế nào?",
-    "note": "Tám mục, tổng 0–40, mốc từ 10 là nhiều triệu chứng trong GOLD. CAAT thấy những thứ mMRC mù, nhưng cũng tăng theo bệnh đồng mắc và tâm trạng, nên điểm cao là lời mời hỏi thêm chứ không tự nó đổi thuốc hít."
-   },
-   {
-    "calc": "gold",
-    "label": "GOLD ABE — nhóm điều trị duy trì",
-    "asks": "Triệu chứng và tiền sử đợt cấp đặt người bệnh vào nhóm A, B hay E?",
-    "note": "GOLD 2026 chính thức, cũng là logic trong app: một đợt cấp vừa hoặc nặng đã là nhóm E, A/B chỉ khi không có đợt cấp; CAAT quyết định triệu chứng khi bất đồng với mMRC, và ABE không chấm lại mỗi lần tái khám. Bộ Y tế 2023 vẫn là ABCD."
-   },
-   {
-    "calc": "bode",
-    "label": "BODE khi cần tiên lượng",
-    "asks": "Dinh dưỡng, tắc nghẽn, khó thở và khả năng gắng sức cùng nói gì về sống còn?",
-    "note": "Chỉ số đa chiều cần nghiệm pháp đi bộ sáu phút chuẩn hóa, thứ nhiều phòng khám không có sẵn. Phần trăm sống còn từ đoàn hệ cũ không nên đọc như dự báo cá nhân trong điều trị hiện đại; BODE hợp để thấy xu hướng và nhu cầu phục hồi chức năng hơn."
-   },
-   {
-    "calc": "news2",
-    "label": "Nhịp nhanh: NEWS2 khi khó thở cấp",
-    "asks": "Sinh tồn cấp tính có đòi tăng mức theo dõi ngay không?",
-    "note": "Đây là thang đầu tiên của nhịp cấp, không phải CAAT hay mMRC. Ở COPD, thang SpO₂ 2 chỉ dùng khi suy hô hấp tăng CO₂ đã xác nhận và có mục tiêu 88–92%; chẩn đoán COPD một mình không tự động đổi thang."
-   },
-   {
-    "calc": "curb65",
-    "label": "CURB-65 chỉ khi là viêm phổi",
-    "asks": "Nếu có viêm phổi mắc phải cộng đồng, nguy cơ và nơi điều trị ra sao?",
-    "note": "Năm mục gồm lú lẫn, urea trên 7 mmol/L, nhịp thở từ 30, huyết áp thấp và tuổi từ 65. Thang không xét giảm oxy, bệnh đồng mắc hay hoàn cảnh xã hội, và không được mượn cho đợt cấp COPD không có thâm nhiễm. ICU xét theo tiêu chí viêm phổi nặng ATS (1 chính hoặc ≥3 phụ); ATS/IDSA 2019 ưu tiên PSI cho nhập viện, NICE NG250 2025 giữ CURB-65."
-   },
-   {
-    "calc": "abg",
-    "label": "Khí máu — toan và CO₂",
-    "asks": "Có toan hô hấp, tăng CO₂ cấp trên mạn, hay giảm oxy nặng không?",
-    "note": "Khí máu là bước quyết định của nhịp cấp mà không thang sinh tồn thay được, vì SpO₂ không nói gì về PaCO₂ hay pH. [[pf|P/F]] chuẩn hóa thêm mức oxy hóa; bảng [[arf|suy hô hấp cấp]] trong app chưa xác minh nguồn, chỉ nên xem như lời nhắc dấu hiệu nặng."
-   }
-  ],
-  "shared": "Ở nhịp chậm, BODE đã chứa mMRC và FEV₁, cộng thêm BMI và đi bộ sáu phút, nên BODE cao cùng mMRC cao phần lớn là cùng một khó thở được đếm lại. GOLD cũng dùng lại mMRC hoặc CAAT và FEV₁, chỉ thêm tiền sử đợt cấp, vốn là thông tin mới thật sự. Ở nhịp nhanh, CURB-65 và NEWS2 cùng dùng nhịp thở và tri giác, khác nhau chủ yếu ở urea, tuổi so với SpO₂, mạch và nhiệt độ. Khí máu là mảnh độc lập nhất của cả chuỗi, vì pH và PaCO₂ không suy ra được từ bất kỳ thang sinh tồn nào.",
-  "conflicts": [
-   {
-    "case": "mMRC 1 nhưng CAAT 22, chủ yếu vì ho đờm, ngủ kém và kiệt sức.",
-    "think": "Hai thang đo hai thứ khác nhau, nên bất đồng này có thông tin: khó thở khi gắng sức còn nhẹ nhưng gánh nặng sống chung với bệnh đã nặng. GOLD tính nhiều triệu chứng khi một trong hai chạm mốc; câu hỏi tiếp theo là viêm phế quản mạn, giãn phế quản, trào ngược, trầm cảm hay rối loạn giấc ngủ đi kèm."
-   },
-   {
-    "case": "FEV₁ rất thấp nhưng triệu chứng ít và chưa đợt cấp nào.",
-    "think": "Tắc nghẽn nặng không tự động đẩy lên nhóm E, vì ABE xếp theo triệu chứng và đợt cấp, còn GOLD 1–4 chỉ mô tả luồng khí. Người ít vận động có thể báo ít triệu chứng giả tạo; hỏi họ đã bỏ những hoạt động nào, và cân nhắc đi bộ sáu phút."
-   },
-   {
-    "case": "CURB-65 thấp ở người trẻ viêm phổi nhưng SpO₂ giảm rõ.",
-    "think": "CURB-65 không có biến oxy hóa và cộng điểm cho tuổi, nên người trẻ nặng dễ điểm thấp. Giảm oxy, thâm nhiễm nhiều thùy, khả năng uống thuốc và hoàn cảnh nhà ở phải được cân riêng; thang hỗ trợ quyết định nơi điều trị chứ không phủ quyết lâm sàng."
-   },
-   {
-    "case": "Đợt cấp COPD, CURB-65 cao, nhưng phim không có thâm nhiễm.",
-    "think": "Thang đang bị dùng ngoài quần thể của nó. Urea, nhịp thở và tuổi vẫn gợi người bệnh nặng, nhưng con số không còn mang ý nghĩa tiên lượng viêm phổi đã thẩm định. Quay về khí máu, NEWS2 và đáp ứng điều trị đợt cấp để quyết định mức chăm sóc."
-   }
-  ],
-  "missing": [
-   "Hô hấp ký sau giãn phế quản đạt chuẩn, và bạch cầu ái toan máu khi bàn thuốc duy trì",
-   "Kỹ thuật hít, tuân thủ, hút thuốc, tiêm chủng và phục hồi chức năng hô hấp",
-   "X-quang ngực để tách viêm phổi khỏi đợt cấp, cùng ECG và peptide lợi niệu khi nghi suy tim",
-   "Khí máu lặp lại sau xử trí, đáp ứng với oxy có kiểm soát và hỗ trợ thông khí",
-   "Hoàn cảnh nhà ở, khả năng uống thuốc và oxy tại nhà khi quyết định nơi điều trị"
-  ],
-  "refs": [
-   "Global Initiative for Chronic Obstructive Lung Disease. GOLD Report 2025, đối chiếu thay đổi trong GOLD Report 2026",
-   "Lim WS và cộng sự. Defining community acquired pneumonia severity on presentation to hospital. Thorax. 2003",
-   "Celli BR và cộng sự. The body-mass index, airflow obstruction, dyspnea, and exercise capacity index. N Engl J Med. 2004",
-   "Jones PW và cộng sự. Development and first validation of the COPD Assessment Test. Eur Respir J. 2009"
   ]
  },
  {
@@ -2080,88 +1409,6 @@ const CHAINS = [
    "SCORE2-Diabetes Working Group. SCORE2-Diabetes. Eur Heart J. 2023",
    "Lindström J, Tuomilehto J. The diabetes risk score. Diabetes Care. 2003",
    "KDIGO. Clinical Practice Guideline for the Evaluation and Management of Chronic Kidney Disease. Kidney Int. 2024"
-  ]
- },
- {
-  "id": "toan-kiem-dien-giai",
-  "title": "Toan kiềm, điện giải và cấp cứu tăng glucose: đọc con số theo đúng thứ tự",
-  "question": "Rối loạn nguyên phát là gì, đã bù đúng mức chưa, và trong tăng glucose nặng thì natri, áp lực thẩm thấu cùng nước tự do đang nói điều gì?",
-  "intro": "Xét nghiệm điện giải dễ bị đọc từng ô riêng lẻ, trong khi ý nghĩa nằm ở quan hệ giữa chúng. pH gần bình thường có thể che hai rối loạn ngược nhau, natri thấp trong tăng glucose nặng thường là pha loãng chứ không phải thiếu natri, và canxi thấp kèm albumin thấp chưa chắc là hạ canxi thật. Chuỗi này đi từ khí máu tới anion gap, rồi mới tới các hiệu chỉnh, vì hiệu chỉnh chỉ có nghĩa khi đã biết rối loạn nguyên phát. Kali, thứ app không tính, lại là con số nguy hiểm nhất trong phòng.",
-  "steps": [
-   {
-    "calc": null,
-    "label": "Kali, glucose, ceton, lâm sàng",
-    "asks": "Có gì đe dọa tính mạng ngay, và bối cảnh là DKA, HHS hay chuyện khác?",
-    "note": "Kali và điện tâm đồ đi trước mọi hiệu chỉnh đẹp đẽ, vì kali trong toan máu thường trông cao hơn dự trữ thật. Ceton máu hay niệu, tri giác, mất nước và yếu tố khởi phát như nhiễm khuẩn sẽ định hướng toàn bộ phần còn lại."
-   },
-   {
-    "calc": "abg",
-    "label": "Khí máu — nguyên phát và bù trừ",
-    "asks": "Rối loạn nguyên phát là gì, bù có đúng kỳ vọng không, có rối loạn hỗn hợp không?",
-    "note": "App kiểm tra nhất quán, tính bù trừ kỳ vọng, anion gap và oxy hóa theo cách tiếp cận sinh lý của Berend. Bù cần thời gian nên lệch sớm chưa chắc là hỗn hợp, và dung sai quanh dự đoán là lựa chọn kỹ thuật của app, không phải ngưỡng gốc."
-   },
-   {
-    "calc": "osm_ag",
-    "label": "Anion gap và áp lực thẩm thấu",
-    "asks": "Toan chuyển hóa có gap cao không, và trương lực hiệu quả tới đâu?",
-    "note": "Gap hiệu chỉnh albumin; thẩm thấu hiệu quả không tính urea mới đo trương lực. Tăng thẩm thấu theo ADA/EASD 2024 là hiệu quả trên 300 hoặc toàn phần trên 320 mOsm/kg, và app chỉ nói đạt hay chưa đạt tiêu chí thẩm thấu của HHS — ceton máu cùng khí máu mới phân DKA, HHS hay thể hỗn hợp. Khoảng tham chiếu của gap phụ thuộc máy xét nghiệm."
-   },
-   {
-    "calc": "corr_na",
-    "label": "Natri hiệu chỉnh theo glucose",
-    "asks": "Khi glucose về gần bình thường, natri sẽ lộ ra là bao nhiêu?",
-    "note": "Katz cộng 1,6 còn Hillier cộng 2,4 cho mỗi 5,55 mmol/L glucose vượt mốc, nên ở glucose rất cao hai hệ số lệch nhau đáng kể. Đây là ước tính kinh nghiệm để hiểu trương lực, không phải natri đo được và không tự quyết tốc độ truyền."
-   },
-   {
-    "calc": "fwd",
-    "label": "Thiếu nước tự do khi tăng natri",
-    "asks": "Lượng nước tự do còn thiếu khoảng bao nhiêu, và hạ nhanh tới đâu là an toàn?",
-    "note": "Ước tính từ nước toàn phần và natri mục tiêu, nhưng không gồm mất nước đang tiếp diễn hay natri trong dịch đang truyền. Tốc độ hạ an toàn phụ thuộc tăng natri cấp hay mạn; đo natri lặp lại quan trọng hơn độ chính xác của phép tính ban đầu. Hỏi cấp hay mạn trước: mạn giữ trần thận trọng, cấp trong 24–48 giờ cần giám sát chuyên khoa thay vì một tốc độ tự động."
-   },
-   {
-    "calc": "corr_ca",
-    "label": "Canxi hiệu chỉnh albumin",
-    "asks": "Canxi thấp này là thật, hay chỉ vì albumin thấp?",
-    "note": "Cộng 0,02 mmol/L cho mỗi g/L albumin dưới 40. Hiệu chỉnh thường sai ở bệnh thận mạn, bệnh nặng, rối loạn pH hay paraprotein, đúng những người ta hay tính nhất; quyết định quan trọng nên dựa vào canxi ion hóa. IOF/IFCC/EFLM 2026 khuyên không báo canxi hiệu chỉnh thường quy; quyết định phụ thuộc canxi thì đo canxi ion hóa."
-   },
-   {
-    "calc": null,
-    "label": "Đo lặp lại và tìm nguyên nhân",
-    "asks": "Quỹ đạo có đi đúng hướng không, và nguyên nhân gốc đã xử lý chưa?",
-    "note": "Chuỗi này phiên giải, không kê phác đồ: dịch, insulin và bù kali theo phác đồ địa phương và kết quả lặp lại. [[kdigo_aki|KDIGO AKI]] và [[news2|NEWS2]] giúp theo dõi thận và sinh tồn trong lúc điện giải đang được sửa."
-   }
-  ],
-  "shared": "Anion gap xuất hiện cả trong khí máu lẫn trong [[osm_ag|anion gap và áp lực thẩm thấu]], từ cùng một natri, clorua và bicarbonate, nên hai màn hình khớp nhau không phải là xác nhận mà là cùng một phép trừ. Natri còn chạy xuyên suốt chuỗi: nó vào gap, vào áp lực thẩm thấu gấp đôi, là đối tượng của hiệu chỉnh theo glucose và là đầu vào của thiếu nước tự do, vì vậy một natri đo sai sẽ làm lệch mọi bước sau. Albumin cũng dùng chung cho gap hiệu chỉnh và canxi hiệu chỉnh. Glucose vừa nâng áp lực thẩm thấu vừa hạ natri đo được, và chính mối liên hệ đó là điều chuỗi muốn làm lộ ra.",
-  "conflicts": [
-   {
-    "case": "Anion gap cao rõ nhưng pH gần bình thường.",
-    "think": "Hãy nghĩ hai rối loạn ngược nhau trước khi nghĩ xét nghiệm sai: toan gap cao đi cùng kiềm chuyển hóa do nôn, hoặc kiềm hô hấp do tăng thông khí. Delta gap và delta ratio trong khí máu giúp kiểm tra giả thuyết này, còn lâm sàng sẽ cho biết nôn, lợi tiểu hay nhiễm khuẩn có mặt không."
-   },
-   {
-    "case": "Natri đo thấp trong HHS, nhưng natri hiệu chỉnh lại cao.",
-    "think": "Glucose kéo nước ra ngoài tế bào và pha loãng natri đo được, nên con số thấp che một tình trạng tăng trương lực. Khi glucose hạ, natri đo sẽ tự tăng; nếu nó không tăng như kỳ vọng, hãy xem lại lượng nước tự do đang vào."
-   },
-   {
-    "case": "Bicarbonate thấp nhưng anion gap bình thường.",
-    "think": "Đó là toan gap thường, hướng tới mất bicarbonate qua ruột, toan ống thận hay dịch clorua nhiều, khác hẳn toan ceton và toan lactic. Nhớ kiểm tra albumin trước, vì albumin thấp hạ gap và có thể giấu một gap cao thật sự."
-   },
-   {
-    "case": "Canxi hiệu chỉnh bình thường nhưng người bệnh bệnh thận nặng có triệu chứng.",
-    "think": "Công thức Payne kém tin cậy đúng ở bệnh thận, bệnh nặng và rối loạn pH. Triệu chứng thắng phép hiệu chỉnh; đo canxi ion hóa, kèm phosphat, magiê và PTH tùy bối cảnh, thay vì tranh luận với công thức."
-   }
-  ],
-  "missing": [
-   "Kali, magiê, phosphat và điện tâm đồ, những thứ quyết định an toàn tức thời",
-   "Ceton, lactate, chức năng thận và khoảng trống áp lực thẩm thấu khi nghi độc chất",
-   "Thuốc đang dùng, dịch đã truyền, nôn, tiêu chảy, lợi tiểu và lượng nước tiểu",
-   "Canxi ion hóa khi quyết định phụ thuộc canxi, cùng PTH và vitamin D tùy bối cảnh",
-   "Xét nghiệm lặp lại theo thời gian, vì quỹ đạo quan trọng hơn một bộ số đơn lẻ"
-  ],
-  "refs": [
-   "Berend K, de Vries APJ, Gans ROB. Physiological Approach to Assessment of Acid-Base Disturbances. N Engl J Med. 2014",
-   "Adrogué HJ, Madias NE. Hypernatremia. N Engl J Med. 2000",
-   "Katz MA. Hyperglycemia-induced hyponatremia. N Engl J Med. 1973; Hillier TA và cộng sự. Am J Med. 1999",
-   "American Diabetes Association. Standards of Care in Diabetes. Diabetes Care. 2026"
   ]
  }
 ];
